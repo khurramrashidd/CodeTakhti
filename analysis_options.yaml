@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - webapp/**
+    - tools/**
+    - build/**
+    - android/**

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- A takhti: writing board with a handle, ruled lines and a prompt. Fits the adaptive-icon safe zone. -->
+  <path d="M48 24h12a4 4 0 0 1 4 4v7h10a5 5 0 0 1 5 5v36a5 5 0 0 1-5 5H34a5 5 0 0 1-5-5V40a5 5 0 0 1 5-5h10v-7a4 4 0 0 1 4-4z" fill="#F6F8FB"/>
+  <circle cx="54" cy="30.5" r="2.6" fill="#10223F"/>
+  <path d="M38 48.5l8.5 7.5-8.5 7.5" fill="none" stroke="#10223F" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M52 64h17" stroke="#D9A12B" stroke-width="4.6" stroke-linecap="round"/>
+  <path d="M35 72.5h38" stroke="#1F8F82" stroke-width="1.6" stroke-linecap="round"/>
+</svg>
