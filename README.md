@@ -84,3 +84,8 @@ the `org.json` classes on the class path and two variables: `DEV_CLASSES` and `C
 - GitHub and AI keys are encrypted with Android Keystore and attached in native code, each only to its own service.
 - File paths are checked so nothing outside the app's own folder can be read or written.
 - Previews cannot use the camera.
+
+## Licence
+
+© 2026 Ibtidaa Tech. All rights reserved. The code is here to read. To use, copy or change it, ask ibtidaatech@gmail.com
+first. Parts made by others keep their own licences. See [LICENSE](LICENSE).
