@@ -1,12 +1,23 @@
+import java.util.Properties
+
+// CodeTakhti's own build file. "flutter create" keeps it and only adds the
+// Gradle files around it that match the Flutter version on this computer.
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The Play signing key lives outside the project, in your user folder, so a new
+// copy of the project can never lose it. release_codetakhti.bat creates it.
+val signingFile = File(System.getProperty("user.home"), "CodeTakhti-key/key.properties")
+val signing = Properties()
+if (signingFile.exists()) {
+    signingFile.inputStream().use { signing.load(it) }
 }
 
 android {
     namespace = "com.ibtidaatech.codetakhti"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(36, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -15,35 +26,38 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ibtidaatech.codetakhti"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        minSdk = maxOf(24, flutter.minSdkVersion)
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (signingFile.exists()) {
+            create("play") {
+                storeFile = File(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
         }
     }
-}
 
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    buildTypes {
+        getByName("release") {
+            // Without a Play key the release build still runs on your own phone.
+            signingConfig = signingConfigs.getByName(if (signingFile.exists()) "play" else "debug")
+        }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Google Play in-app updates: tells the app that a newer version is on Play.
+    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.gms:play-services-tasks:18.2.0")
 }

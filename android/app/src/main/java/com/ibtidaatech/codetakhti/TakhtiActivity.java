@@ -96,7 +96,17 @@ public class TakhtiActivity extends FlutterActivity {
         router = new AssetRouter(path -> getAssets().open(path), core.files, core.stdin);
 
         shell = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "codetakhti/shell");
+        UpdateLock updates = new UpdateLock(this);
         shell.setMethodCallHandler((call, result) -> {
+            if (call.method.equals("checkUpdate")) {
+                updates.check(result::success);
+                return;
+            }
+            if (call.method.equals("startUpdate")) {
+                updates.start();
+                result.success(true);
+                return;
+            }
             if (workspace == null) {
                 result.success(false);
                 return;
@@ -441,6 +451,8 @@ public class TakhtiActivity extends FlutterActivity {
                     webFileReply = null;
                 }
                 return;
+            case UpdateLock.REQUEST_UPDATE:
+                return; // Finished or cancelled: the lock screen checks again when it is shown.
             default:
                 super.onActivityResult(request, result, data);
         }

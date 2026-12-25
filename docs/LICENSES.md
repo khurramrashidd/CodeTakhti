@@ -13,3 +13,4 @@
 | jsQR | 1.4.0 | Apache 2.0 |
 | Source Serif 4, Source Sans 3, JetBrains Mono, OpenDyslexic | | SIL Open Font License 1.1 |
 | Flutter | your installed version | BSD 3-Clause |
+| Google Play in-app updates (app-update, play-services-tasks) | 2.1.0, 18.2.0 | Play Core SDK Terms of Service, Android SDK License |

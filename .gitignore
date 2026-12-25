@@ -11,3 +11,4 @@ android/key.properties
 *.jks
 *.keystore
 webapp/node_modules/
+release/

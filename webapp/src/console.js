@@ -31,25 +31,28 @@ export class Console {
   ask() { this.asking = true; this.form.hidden = false; this.mode(); this.input.focus({ preventScroll: true }); this.end(); }
   stopAsking() { this.asking = false; this.form.hidden = !this.cb.onRepl; this.mode(); }
   end() { this.log.scrollTop = this.log.scrollHeight; }
+  near() { return this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80; }
+  /** Shows a tall item from its top, so the heading of an error or chart is never above the edge. */
+  show(el) { this.end(); const over = this.log.getBoundingClientRect().top + 8 - el.getBoundingClientRect().top; if (over > 0) this.log.scrollTop -= over; }
   write(text, kind = 'out') {
     if (!text) return;
     if (kind !== 'note') this.text += text;
-    const near = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 80;
+    const near = this.near();
     const last = this.log.lastChild;
     if (last && last.dataset && last.dataset.kind === kind && last.textContent.length < 20000) last.append(text);
     else this.log.append(h('span', { class: 'con-' + kind, 'data-kind': kind }, text));
     while (this.log.childNodes.length > 1200) this.log.firstChild.remove();
     if (near) this.end();
   }
-  image(b64) { this.log.append(h('img', { class: 'con-img', src: 'data:image/png;base64,' + b64, alt: t('Chart drawn by the program') })); this.images = [...(this.images || []), b64]; setTimeout(() => this.end(), 50); }
-  note(text, kind = '') { this.log.append(h('div', { class: 'con-note ' + kind }, text)); this.end(); }
+  image(b64) { const img = h('img', { class: 'con-img', src: 'data:image/png;base64,' + b64, alt: t('Chart drawn by the program') }); this.log.append(img); this.images = [...(this.images || []), b64]; setTimeout(() => this.show(img), 50); }
+  note(text, kind = '') { const near = this.near(); this.log.append(h('div', { class: 'con-note ' + kind }, text)); if (near) this.end(); }
   node(el) { this.log.append(el); this.end(); }
   clear() { clear(this.log); this.text = ''; this.images = []; this.stopAsking(); }
   error(err, lang, { quiet } = {}) {
     const x = explain(err, lang);
     if (!quiet && err.text) this.write(err.text.replace(/\n?$/, '\n'), 'err');
-    this.log.append(errorCard(err, x, this.cb));
-    setTimeout(() => this.end(), 20);
+    const card = errorCard(err, x, this.cb); this.log.append(card);
+    setTimeout(() => this.show(card), 20);
   }
 }
 export function errorCard(err, x, { onLine, onAI } = {}) {

@@ -4,6 +4,7 @@ import { progress, saveProgress, markActive, settings } from './lib/store.js';
 import { PYTHON } from './content/lessons-python.js';
 import { WEB } from './content/lessons-web.js';
 import { TryBox } from './trybox.js';
+import { clientId } from './github.js';
 
 export const TRACKS = [
   { id: 'python', t: ['Python from zero', 'Python शुरुआत से'], d: ['From your first line to charts', 'पहली लाइन से चार्ट तक'], items: PYTHON },
@@ -48,5 +49,5 @@ export function lessonView(app, { track, id }) {
     markActive(3); saveProgress(); if (!was && lessonDone(l)) toast(t('Lesson finished.'));
   };
   drawQuiz();
-  return h('article', { class: 'page lesson', lang: settings.lang }, h('p', { class: 'muted' }, t('Lesson {n} of {m}', { n: i + 1, m: tr.items.length })), h('h1', null, L(l.t)), md(L(l.b)), h('h2', null, t('Try it')), box.el, h('div', { class: 'task' }, h('h3', null, t('Your turn')), h('p', null, inline(L(l.task)))), quiz);
+  return h('article', { class: 'page lesson', lang: settings.lang }, h('p', { class: 'muted' }, t('Lesson {n} of {m}', { n: i + 1, m: tr.items.length })), h('h1', null, L(l.t)), l.github && !clientId() ? h('p', { class: 'hint-box' }, t('GitHub sign-in is coming soon in an update. Until then you can share your site as a ZIP. The steps below show how publishing will work.')) : null, md(L(l.b)), h('h2', null, t('Try it')), box.el, h('div', { class: 'task' }, h('h3', null, t('Your turn')), h('p', null, inline(L(l.task)))), quiz);
 }

@@ -24,6 +24,22 @@ const Color kGold = Color(0xFFD9A12B);
 const MethodChannel shellChannel = MethodChannel('codetakhti/shell');
 const String workspaceViewType = 'codetakhti/workspace';
 
+/// When Play answers later than this after opening, the person may already be
+/// working, so the lock waits for the next time the app is opened.
+const Duration kUpdateWindow = Duration(seconds: 8);
+
+/// Coming back after this long counts as opening the app again. Shorter trips,
+/// such as copying something from another app, never trigger the lock.
+const Duration kNewOpening = Duration(minutes: 30);
+
+/// "available" and "running" are the only answers from Play that lock the app.
+bool isUpdateWaiting(Object? state) => state == 'available' || state == 'running';
+
+bool mayLock(Object? state, Duration sinceOpening) =>
+    isUpdateWaiting(state) && sinceOpening <= kUpdateWindow;
+
+bool isNewOpening(Duration away) => away >= kNewOpening;
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const CodeTakhtiApp());
@@ -66,12 +82,56 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   int _generation = 0;
   Timer? _slowTimer;
 
+  bool _locked = false;
+  DateTime? _leftAt;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     shellChannel.setMethodCallHandler(_onNativeCall);
     _armSlowTimer();
+    unawaited(_checkOnOpening());
+  }
+
+  /// Runs only when the app is opened, never while someone is working.
+  Future<void> _checkOnOpening() async {
+    final Stopwatch sinceOpening = Stopwatch()..start();
+    final Object? state = await _invoke('checkUpdate');
+    if (mounted && mayLock(state, sinceOpening.elapsed)) {
+      await _lock();
+    }
+  }
+
+  /// Called when the person returns to the lock screen, for example after
+  /// cancelling Play's update screen.
+  Future<void> _checkWhileLocked() async {
+    final Object? state = await _invoke('checkUpdate');
+    if (!mounted || !_locked) {
+      return;
+    }
+    if (state == 'running') {
+      await _invoke('startUpdate');
+    } else if (state == 'current') {
+      _unlock();
+    }
+  }
+
+  Future<void> _lock() async {
+    if (_locked) {
+      return;
+    }
+    if (_ready) {
+      await _invoke('flush');
+    }
+    if (mounted) {
+      setState(() => _locked = true);
+    }
+  }
+
+  void _unlock() {
+    _locked = false;
+    _restart();
   }
 
   @override
@@ -129,6 +189,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
         state == AppLifecycleState.paused) {
       unawaited(_invoke('flush'));
     }
+    if (state == AppLifecycleState.paused) {
+      _leftAt = DateTime.now();
+    }
+    if (state == AppLifecycleState.resumed) {
+      final DateTime? leftAt = _leftAt;
+      _leftAt = null;
+      if (_locked) {
+        unawaited(_checkWhileLocked());
+      } else if (leftAt != null &&
+          isNewOpening(DateTime.now().difference(leftAt))) {
+        unawaited(_checkOnOpening());
+      }
+    }
   }
 
   Future<Object?> _invoke(String method) async {
@@ -142,7 +215,8 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   Future<void> _onBack() async {
-    final Object? handled = _ready ? await _invoke('back') : false;
+    final Object? handled =
+        _ready && !_locked ? await _invoke('back') : false;
     if (handled != true) {
       await SystemNavigator.pop();
     }
@@ -151,17 +225,19 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   @override
   Widget build(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
-    final Color background = _dark ? kNight : kPaper;
+    final Color background = _locked ? kNavy : (_dark ? kNight : kPaper);
+    final bool lightIcons = _dark || _locked;
     final EdgeInsets safe = media.padding;
     final double keyboard = media.viewInsets.bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: background,
-        statusBarIconBrightness: _dark ? Brightness.light : Brightness.dark,
+        statusBarIconBrightness:
+            lightIcons ? Brightness.light : Brightness.dark,
         systemNavigationBarColor: background,
         systemNavigationBarIconBrightness:
-            _dark ? Brightness.light : Brightness.dark,
+            lightIcons ? Brightness.light : Brightness.dark,
       ),
       child: PopScope<Object?>(
         canPop: false,
@@ -181,12 +257,18 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             ),
             child: Stack(
               fit: StackFit.expand,
-              children: <Widget>[
-                if (defaultTargetPlatform == TargetPlatform.android)
-                  _WorkspaceView(key: ValueKey<int>(_generation)),
-                if (!_ready)
-                  LaunchPanel(slow: _slow, onRetry: _restart),
-              ],
+              children: _locked
+                  ? <Widget>[
+                      UpdatePanel(
+                        onUpdate: () => unawaited(_invoke('startUpdate')),
+                      ),
+                    ]
+                  : <Widget>[
+                      if (defaultTargetPlatform == TargetPlatform.android)
+                        _WorkspaceView(key: ValueKey<int>(_generation)),
+                      if (!_ready)
+                        LaunchPanel(slow: _slow, onRetry: _restart),
+                    ],
             ),
           ),
         ),
@@ -237,10 +319,70 @@ class LaunchPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _Board(
+      children: <Widget>[
+        const _Heading('CodeTakhti'),
+        const SizedBox(height: 8),
+        const Text(
+          'by Ibtidaa Tech',
+          style: TextStyle(color: Color(0xFFB9C6DC), fontSize: 15),
+        ),
+        if (slow) ...<Widget>[
+          const SizedBox(height: 28),
+          const Text(
+            'This is taking longer than usual. Update '
+            '"Android System WebView" and "Chrome" from the Play '
+            'Store, then try again. Your projects are safe.',
+          ),
+          const SizedBox(height: 20),
+          _GoldButton(label: 'Try again', onTap: onRetry),
+        ],
+      ],
+    );
+  }
+}
+
+/// Covers the whole app when Play has a newer version. The only way on is to
+/// update. Both languages are shown because the app is not loaded behind it.
+class UpdatePanel extends StatelessWidget {
+  const UpdatePanel({super.key, required this.onUpdate});
+
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Board(
+      children: <Widget>[
+        const _Heading('Update CodeTakhti'),
+        const SizedBox(height: 16),
+        const Text(
+          'A new version is ready. Update from the Play Store to continue. '
+          'Your projects and progress are safe.',
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'नया संस्करण तैयार है। आगे बढ़ने के लिए Play Store से अपडेट करें। '
+          'आपके प्रोजेक्ट और प्रगति सुरक्षित हैं।',
+          locale: Locale('hi'),
+        ),
+        const SizedBox(height: 26),
+        _GoldButton(label: 'Update now / अपडेट करें', onTap: onUpdate),
+      ],
+    );
+  }
+}
+
+class _Board extends StatelessWidget {
+  const _Board({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return ColoredBox(
       color: kNavy,
       child: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(32),
           child: DefaultTextStyle(
             style: const TextStyle(
@@ -250,52 +392,57 @@ class LaunchPanel extends StatelessWidget {
               decoration: TextDecoration.none,
             ),
             textAlign: TextAlign.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Text(
-                  'CodeTakhti',
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFFFFFF),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text('by Ibtidaa Tech',
-                    style: TextStyle(color: Color(0xFFB9C6DC), fontSize: 15)),
-                if (slow) ...<Widget>[
-                  const SizedBox(height: 28),
-                  const Text(
-                    'This is taking longer than usual. Update '
-                    '"Android System WebView" and "Chrome" from the Play '
-                    'Store, then try again. Your projects are safe.',
-                  ),
-                  const SizedBox(height: 20),
-                  Semantics(
-                    button: true,
-                    child: GestureDetector(
-                      onTap: onRetry,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: kGold,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Try again',
-                          style: TextStyle(
-                            color: kNavy,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: children),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 32,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFFFFFFFF),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoldButton extends StatelessWidget {
+  const _GoldButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          decoration: BoxDecoration(
+            color: kGold,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(color: kNavy, fontWeight: FontWeight.w700),
           ),
         ),
       ),

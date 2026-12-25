@@ -17,8 +17,22 @@ flutter run
 ```
 
 `flutter create` is needed once. It adds the Gradle files that match the Flutter version on your
-computer and does not touch any file that is already here. It also adds an unused `MainActivity.kt`;
-the app starts from `TakhtiActivity.java`.
+computer and does not touch any file that is already here, so `android/app/build.gradle.kts` stays ours.
+It also adds an unused `MainActivity.kt`; the app starts from `TakhtiActivity.java`.
+
+## Make the Play Store file
+
+Double-click `release_codetakhti.bat`, or in CMD:
+
+```
+release_codetakhti.bat
+```
+
+The first run asks for a password and creates your signing key in `C:\Users\<you>\CodeTakhti-key`, outside
+this project. Later runs use the same key and never replace it. The result is `release\codetakhti_<version>.aab`.
+Back up the `CodeTakhti-key` folder and never put it in GitHub or share it.
+
+`docs/PLAY_STORE.md` has every answer and text for Play Console.
 
 ## How it is built
 
@@ -29,12 +43,19 @@ the app starts from `TakhtiActivity.java`.
 | Workspace | `webapp/src` (source), `android/app/src/main/assets/www` (built) | Editor, console, lessons, practice, GitHub, assignments, PDFs |
 | Python | `android/app/src/main/assets/www/py` | Pyodide 314.0.8 (Python 3.14) with NumPy, Pandas, Matplotlib and autopep8 |
 
-There are no pub.dev packages, so there is nothing to upgrade or break on the Flutter side.
+There are no pub.dev packages, so there is nothing to upgrade or break on the Flutter side. The one Android
+library is Google's Play in-app updates (`com.google.android.play:app-update`), set in `android/app/build.gradle.kts`.
 
-## GitHub sign-in
+## Update lock
 
-Put the OAuth app's Client ID in `webapp/src/config.js` (`githubClientId`) and rebuild the workspace,
-or paste it in the app under Settings, GitHub. A Client ID is public. Never add a client secret.
+`UpdateLock.java` asks Google Play for a newer version each time the app opens, and `lib/main.dart` shows the
+lock screen. It never appears in copies installed by `flutter run`, without internet, or in the middle of work.
+
+## GitHub sign-in (coming soon in this version)
+
+`githubClientId` in `webapp/src/config.js` is empty, so uploading and publishing show "coming soon". Cloning and
+updating public repositories works. To switch it on, put the OAuth app's Client ID there and rebuild the
+workspace. A Client ID is public. Never add a client secret.
 
 ## Changing the workspace
 

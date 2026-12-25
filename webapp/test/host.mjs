@@ -4,12 +4,12 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-export async function open({ width = 390, height = 780, mobile = true, http, dark, classes = process.env.DEV_CLASSES, chrome = process.env.CHROME } = {}) {
+export async function open({ width = 390, height = 780, mobile = true, scale = 2, http, dark, classes = process.env.DEV_CLASSES, chrome = process.env.CHROME } = {}) {
   const port = 20000 + Math.floor(Math.random() * 20000); const dir = mkdtempSync(path.join(tmpdir(), 'takhti-'));
   const java = spawn('java', ['-cp', classes, 'com.ibtidaatech.codetakhti.DevHost', path.resolve('../android/app/src/main/assets/www'), dir, String(port)], { env: { ...process.env } });
   await new Promise((r, j) => { java.stdout.on('data', (d) => /ready/.test(d) && r()); java.stderr.on('data', (d) => /Exception|Error/.test(d) && console.log('JAVA', String(d))); java.on('exit', j); });
   const browser = await chromium.launch({ executablePath: chrome, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', permissions: ['camera'] });
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: scale, colorScheme: dark ? 'dark' : 'light', permissions: ['camera'] });
   const page = await ctx.newPage(); const log = []; const calls = []; const mock = { pick: null, saved: [], shared: [], printed: [], opened: [], clip: '' };
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(`${m.type()}: ${m.text()} @${m.location().url}`); }); page.on('pageerror', (e) => log.push('pageerror: ' + e.message + '\n' + (e.stack || '').slice(0, 600)));
   await ctx.route(/codetakhti\.invalid/, async (route) => { try { const r = await fetch(`http://127.0.0.1:${port}/route?u=${encodeURIComponent(route.request().url())}`); await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) }); } catch { route.abort().catch(() => {}); } });

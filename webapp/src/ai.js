@@ -3,6 +3,7 @@ import { h, dialog, toast, md } from './lib/dom.js';
 import { t } from './lib/i18n.js';
 import { call, http, openUrl } from './lib/bridge.js';
 import { settings, setSetting } from './lib/store.js';
+import { CONFIG } from './config.js';
 
 export const PROVIDERS = {
   gemini: { name: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', model: 'gemini-flash-latest' },
@@ -72,6 +73,12 @@ export async function aiSettings() {
   draw();
   return dialog(t('AI settings'), body);
 }
+/** Harmful or wrong answers can be reported to Ibtidaa Tech. The person sees the text before it is sent. */
+async function report(answer) {
+  const text = answer.slice(0, 1200); let why = '';
+  const ok = await dialog(t('Report this answer'), h('div', null, h('p', null, t('This opens an email to Ibtidaa Tech. Only your note and the AI answer below are in it.')), h('label', { class: 'field' }, h('span', null, t('What is wrong with it?')), h('textarea', { rows: '3', oninput: (e) => { why = e.target.value; } })), h('pre', { class: 'code-block' }, text)), [{ label: t('Cancel'), value: false }, { label: t('Open email'), value: true, kind: 'primary' }]);
+  if (ok) openUrl(`mailto:${CONFIG.email}?subject=${encodeURIComponent('CodeTakhti: report an AI answer')}&body=${encodeURIComponent(`Problem: ${why}\n\nAI service: ${PROVIDERS[settings.ai.provider].name} (${settings.ai.model})\n\nAnswer:\n${text}`)}`);
+}
 export async function explainWithAI({ code, error, lang, path, task }) {
   if (!(await call('secret.has', { name: settings.ai.provider }))) {
     toast(t('Add your own AI key first')); await aiSettings();
@@ -99,5 +106,5 @@ Explain in ${settings.lang === 'hi' ? 'simple Hindi (Devanagari), keeping code w
 2. why it happens;
 3. how to fix it, showing only the corrected line or lines.
 Do not rewrite the whole program${task ? ' and do not give the full solution to the exercise' : ''}. Keep it under 180 words.`;
-  try { body.replaceChildren(...md(await ask(prompt)), h('p', { class: 'hint' }, t('AI can be wrong. Check the answer by running your code.'))); } catch (e) { body.replaceChildren(h('p', { class: 'field-error' }, e.message), h('button', { class: 'btn', type: 'button', onclick: aiSettings }, t('AI settings'))); }
+  try { const answer = await ask(prompt); body.replaceChildren(...md(answer), h('p', { class: 'hint' }, t('AI can be wrong. Check the answer by running your code.')), h('button', { class: 'link', type: 'button', onclick: () => report(answer) }, t('Report this answer'))); } catch (e) { body.replaceChildren(h('p', { class: 'field-error' }, e.message), h('button', { class: 'btn', type: 'button', onclick: aiSettings }, t('AI settings'))); }
 }
