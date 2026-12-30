@@ -3,6 +3,42 @@
 import { show } from './workers/show.js';
 (() => {
   const post = (m) => parent.postMessage({ takhti: 1, ...m }, '*');
+  const php = document.currentScript && document.currentScript.dataset.php;
+  if (php) {
+    // ---- pages of a PHP site: this side of the small server in phpsite.js ----
+    const open = new Map(); let next = 0; let keeps = false; try { document.cookie = '__ct=1'; keeps = /(^|; )__ct=1/.test(document.cookie); document.cookie = '__ct=; Max-Age=0'; } catch { /* no cookies here */ }
+    addEventListener('message', (e) => { if (e.source !== parent || !e.data || e.data.takhti !== 1 || e.data.type !== 'php') return; const f = open.get(e.data.id); open.delete(e.data.id); if (f) f(e.data); });
+    const ask = async (m) => { const a = await new Promise((r) => { const id = `${++next}-${Math.random()}`; open.set(id, r); post({ type: 'php', id, referrer: m.referrer || location.href, cookie: keeps ? document.cookie : null, ...m }); }); if (keeps) for (const c of a.cookies || []) document.cookie = c; return a; };
+    const go = (url) => { const u = new URL(url, location.href); if (u.href.split('#')[0] === location.href.split('#')[0]) { if (u.hash !== location.hash) history.replaceState(null, '', u.href); location.reload(); } else location.href = u.href; };
+    if (php === 'open') { // an empty page that waits for its content
+      setTimeout(() => { if (document.body && !document.body.firstChild) document.body.textContent = 'Starting...'; }, 900);
+      ask({ method: 'GET', url: location.href, referrer: document.referrer }).then((a) => { if (a.go) { location.replace(a.go); return; } if (a.stay) { history.back(); return; } document.open(); document.write(a.html); document.close(); }); return;
+    }
+    const bytes = async (body) => { const r = new Response(body); return { kind: r.headers.get('content-type') || '', body: await r.arrayBuffer() }; };
+    const send = (form, by) => {
+      const at = (n) => (by && by.getAttribute('form' + n)) || form.getAttribute(n); if ((at('method') || 'get').toLowerCase() !== 'post') return false; const url = new URL(at('action') || location.href, location.href); if (url.origin !== location.origin) return false;
+      const data = new FormData(form); if (by && by.name) data.append(by.name, by.value); const crlf = (s) => s.replace(/\r?\n/g, '\r\n'); let body;
+      if ((at('enctype') || '').toLowerCase() === 'multipart/form-data') { body = new FormData(); for (const [k, v] of data) if (typeof v === 'string') body.append(k, crlf(v)); else body.append(k, v, v.name); } else body = new URLSearchParams([...data].map(([k, v]) => [k, typeof v === 'string' ? crlf(v) : v.name]));
+      bytes(body).then((b) => ask({ method: 'POST', url: url.href, ...b })).then((a) => { if (a.go) go(a.go); }); return true;
+    };
+    addEventListener('submit', (e) => { if (!e.defaultPrevented && send(e.target, e.submitter)) e.preventDefault(); });
+    const plain = HTMLFormElement.prototype.submit; HTMLFormElement.prototype.submit = function () { if (!send(this)) plain.call(this); };
+    const ours = (url, method) => url.origin === location.origin && (php === 'all' ? !url.pathname.startsWith('/__') : /\.php($|\/)/i.test(url.pathname) || url.pathname.endsWith('/') || !/^(get|head)$/i.test(method));
+    const real = window.fetch.bind(window); window.fetch = async (input, init) => {
+      const q = new Request(input, init); const url = new URL(q.url); if (!ours(url, q.method)) return real(input, init); const body = /^(GET|HEAD)$/.test(q.method) ? null : await q.arrayBuffer(); const headers = Object.fromEntries(q.headers);
+      const a = await ask({ ajax: 'fetch', method: q.method, url: url.href, body, kind: headers['content-type'] || '', headers }); if (a.go) return real(a.go); return new Response([204, 205, 304].includes(a.status) ? null : a.body, { status: a.status, headers: a.headers });
+    };
+    const X = XMLHttpRequest.prototype; const xOpen = X.open; const xSend = X.send; const xHead = X.setRequestHeader; const mark = new WeakMap();
+    X.open = function (method, url, async = true, ...rest) { const u = new URL(url, location.href); if (async !== false && ours(u, method)) mark.set(this, { method: method.toUpperCase(), url: u.href, headers: {} }); else mark.delete(this); return xOpen.call(this, method, url, async, ...rest); };
+    X.setRequestHeader = function (k, v) { const m = mark.get(this); if (m) m.headers[k] = v; return xHead.call(this, k, v); };
+    X.send = function (body) {
+      const m = mark.get(this); if (!m) { xSend.call(this, body); return; } mark.delete(this); const kind = this.responseType; const late = this.timeout;
+      const b = body === undefined || body === null || m.method === 'GET' ? Promise.resolve({ kind: '', body: null }) : bytes(body); const own = Object.entries(m.headers).find(([k]) => /^content-type$/i.test(k));
+      b.then((x) => ask({ ajax: 'xhr', method: m.method, url: m.url, body: x.body, kind: own ? own[1] : x.kind, headers: m.headers })).then((a) => { // the answer waits in a file, so all events of the request are real
+        xOpen.call(this, 'GET', a.go || a.file || '/__out/none', true); this.responseType = kind; this.timeout = late; if (a.status && a.status !== 200) for (const [k, v] of [['status', a.status], ['statusText', String(a.status)]]) Object.defineProperty(this, k, { configurable: true, get: () => (this.readyState < 2 ? 0 : v) }); xSend.call(this);
+      });
+    };
+  }
   const wrap = (kind, level) => { const old = console[kind].bind(console); console[kind] = (...a) => { post({ type: 'log', level, text: a.map((x) => show(x)).join(' ') }); old(...a); }; };
   wrap('log', 'out'); wrap('info', 'out'); wrap('debug', 'out'); wrap('warn', 'warn'); wrap('error', 'err');
   console.table = (d) => console.log(d); console.clear = () => post({ type: 'clear' });

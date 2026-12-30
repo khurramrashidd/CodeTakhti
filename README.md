@@ -1,7 +1,8 @@
 # CodeTakhti
 
 Write, run and learn code on an Android phone. Designed and developed by Ibtidaa Tech.
-Supports SDG 4 (Quality Education), with SDG 8 and SDG 10.
+Supports SDG 4 (Quality Education). Languages: Python, C, C++, Java, Go, PHP, JavaScript,
+TypeScript, HTML and CSS, SQL.
 
 - Package: `com.ibtidaatech.codetakhti`
 - Version: `1.0.0+1`
@@ -42,6 +43,12 @@ Back up the `CodeTakhti-key` folder and never put it in GitHub or share it.
 | Android layer | `android/app/src/main/java/...` | Files, encrypted keys, network, camera permission, save, share, print, private addresses for the workspace and previews |
 | Workspace | `webapp/src` (source), `android/app/src/main/assets/www` (built) | Editor, console, lessons, practice, GitHub, assignments, PDFs |
 | Python | `android/app/src/main/assets/www/py` | Pyodide 314.0.8 (Python 3.14) with NumPy, Pandas, Matplotlib and autopep8 |
+| C and C++ | `android/app/src/main/assets/www/c` | Clang 22, wasi-libc and libc++, packed with gzip (about 37 MB) |
+| Java | `android/app/src/main/assets/www/java` | javac and the OpenJDK 21 library, packed (about 5 MB), run by our own Java machine in `webapp/src/workers/java` |
+| TypeScript | `www/ts-worker.js`, `www/ts` | TypeScript 6.0.3 checks types, suggests and formats in its own worker. The JavaScript worker runs the result. `npm run build` makes both parts from the npm package |
+| PHP | `android/app/src/main/assets/www/php` | PHP 8.4.29 with SQLite, compiled by us to WebAssembly (2.3 MB). `webapp/src/phpsite.js` is the small web server behind PHP pages |
+
+| Go | `android/app/src/main/assets/www/go` | Go 1.27.5: compiler, linker, gofmt and 95 packages of the library, compiled by us to WebAssembly (13.9 MB). `webapp/src/workers/go` finds the packages of a project, builds it and runs it |
 
 There are no pub.dev packages, so there is nothing to upgrade or break on the Flutter side. The one Android
 library is Google's Play in-app updates (`com.google.android.play:app-update`), set in `android/app/build.gradle.kts`.
@@ -67,6 +74,42 @@ npm install
 npm run build
 ```
 
+The C and C++ compiler is already packed. After a new version of `@yowasp/clang`, run `node engines/c/make.mjs` and
+`node engines/cpp/make.mjs`. The C++ library in `engines/cpp/lib` must come from the same LLVM version:
+`node engines/cpp/build-lib.mjs <llvm-source>` builds it.
+
+The Java engine is packed too. `node engines/java/make.mjs` packs it again and needs JDK 21 on the PATH.
+
+PHP is packed as well. `bash engines/php/build.sh` builds it again from the official source on Linux. Our changes to PHP
+are in `engines/php/patch.py`, and `engines/php/takhti.c` starts programs and answers requests for pages.
+
+Go is packed too. `bash engines/go/build.sh` builds it again on Linux in about 5 minutes. `trim.py` and `patch.py` hold our
+changes, and `packages.txt` lists the packages of the library that the app has.
+
+## How PHP pages work
+
+The Android side answers every `.php` address with an empty page. A script in it (`preview-hook.js`) asks the workspace
+for the content, `phpsite.js` runs the file with PHP in a worker, and the answer is written into the page. Forms,
+`fetch` and uploads take the same way, so no server and no open port is needed on the phone. Cookies and sessions are
+kept for as long as the project is open.
+
+## How Go web servers work
+
+The program runs in a worker with Go's own `net/http`. There is no real network: `http.ListenAndServe` listens on a socket
+that `workers/go/host.js` makes. While a server runs, the marker `preview/<id>/__server` tells the Android side to answer
+every address with the same empty page as for PHP. The request goes to the worker through `StdinHub`, which holds the
+worker's call until something arrives, so a waiting server uses no processor time. Files that the server writes are saved
+as soon as it has nothing else to do.
+
+## Adding a language
+
+1. Add it to `webapp/src/langs.js` and write its worker in `webapp/src/workers`. A language that compiles to
+   WebAssembly can use `program.js` for input, output and files.
+2. Add editor colours in `editor.js`, suggestions in `content/snippets.js` and starter projects in `content/templates.js`.
+3. Write lessons (`content/lessons-*.js`, listed in `learn.js`), problems (`content/problems-*.js`) and error
+   explanations (`content/errors-*.js`).
+4. `node test/content.mjs` then runs every lesson and every answer on the real engine.
+
 ## Tests
 
 ```
@@ -76,6 +119,10 @@ flutter test
 `webapp/test` holds the browser tests. They run the app's own Java storage and routing code through
 `tools/dev/.../DevHost.java`, which is a computer-only test tool and is not part of the app. They need
 the `org.json` classes on the class path and two variables: `DEV_CLASSES` and `CHROME`.
+
+## Licence
+
+All rights reserved, Ibtidaa Tech. See `LICENSE`. Work by others is listed in `docs/LICENSES.md`.
 
 ## Safety design
 

@@ -1,7 +1,7 @@
 import { fs } from './bridge.js';
 
 const DEFAULTS = {
-  theme: 'light', lang: 'en', fontSize: 14, uiScale: 1, wrap: true, tabSize: 4,
+  theme: 'light', lang: 'en', lastLang: 'py', fontSize: 14, uiScale: 1, wrap: true, tabSize: 4,
   dyslexic: false, contrast: false, calm: false, low: false, suggest: true, live: true, split: true,
   student: { name: '', roll: '', cls: '', college: '', subject: '' },
   ai: { provider: 'gemini', model: 'gemini-flash-latest' }, aiAgreed: false, clientId: '', welcomed: false,
@@ -110,5 +110,5 @@ export function snapshot(pid, path, text, why) {
 }
 export const historyText = (pid, id) => fs.read(`history/${pid}/${id}.txt`);
 
-export const TEXT_EXT = /\.(py|js|mjs|html?|css|json|md|txt|csv|tsv|xml|svg|sql|yml|yaml|toml|ini|cfg|sh|bat|java|c|cpp|h|ts|tsx|jsx|dart|kt|gitignore|env|log|ipynb)$/i;
+export const TEXT_EXT = /\.(py|php|go|mod|sum|tmpl|gohtml|js|mjs|cjs|mts|cts|html?|css|json|md|txt|csv|tsv|xml|svg|sql|yml|yaml|toml|ini|cfg|sh|bat|java|c|cpp|cc|cxx|hpp|h|ts|tsx|jsx|dart|kt|gitignore|env|log|ipynb)$/i;
 export const isText = (p) => TEXT_EXT.test(p) || !/\.[a-z0-9]+$/i.test(p.split('/').pop()) || p.split('/').pop().startsWith('.');

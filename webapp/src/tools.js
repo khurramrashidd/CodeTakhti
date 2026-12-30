@@ -1,6 +1,6 @@
 // Lab records, assignments and certificates.
 import { h, icon, clear, dialog, toast, confirmBox } from './lib/dom.js';
-import { t, L } from './lib/i18n.js';
+import { t, L, en } from './lib/i18n.js';
 import { fs, printHtml, shareFile, saveFile, pickFile, copyText, textToB64, b64ToText, fromB64, toB64 } from './lib/bridge.js';
 import { settings, setSetting, progress, saveProgress, projects, saveProjects, createProject, dirOf, isText, newId, queued } from './lib/store.js';
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'fflate';
@@ -10,6 +10,7 @@ import { runTests } from './trybox.js';
 import { resultList } from './practice.js';
 import { PROBLEMS } from './content/problems.js';
 import { langOf, LANG_NAME } from './editor.js';
+import { LANGS, RUNNABLE, langName } from './langs.js';
 
 export const field = (label, value, set, o = {}) => h('label', { class: 'field' }, h('span', null, label), h(o.rows ? 'textarea' : 'input', { type: o.type || (o.rows ? null : 'text'), rows: o.rows, value: value || '', placeholder: o.hint, oninput: (e) => set(e.target.value), dir: o.code ? 'ltr' : null, class: o.code ? 'mono' : '', autocapitalize: o.code ? 'off' : null, spellcheck: o.code ? 'false' : null }));
 const dateText = (d = new Date()) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
@@ -22,7 +23,7 @@ export async function labView(app, { pid } = {}) {
   const last = app.lastRuns[p.id];
   const d = (p.lab = { no: '', title: p.name, aim: '', theory: '', steps: '', result: '', date: dateText(), output: '', ...p.lab });
   if (last && last.output) d.output = last.output;
-  let files = new Set((d.files || []).filter((f) => all.includes(f))); if (!files.size) files = new Set(all.filter((f) => /\.(py|js|html|css|sql)$/i.test(f)).slice(0, 4));
+  let files = new Set((d.files || []).filter((f) => all.includes(f))); if (!files.size) files = new Set(all.filter((f) => LANGS[langOf(f)] || /\.(html|css|sql)$/i.test(f)).slice(0, 4));
   const images = last ? last.images || [] : [];
   const st = (k) => (v) => { s[k] = v; setSetting('student', s); }; const set = (k) => (v) => { d[k] = v; queued('lab', () => saveProjects()); };
   const make = async () => {
@@ -48,7 +49,7 @@ export function certView(app) {
       if (!s.name.trim()) { toast(t('Type your name first'), 'bad'); return; }
       const at = new Date(Math.max(...tr.items.map((l) => progress.lessons[l.id].at))); let c = progress.certs.find((x) => x.track === tr.id && x.name === s.name.trim());
       if (!c) { c = { track: tr.id, name: s.name.trim(), id: 'CT-' + await hash(`${tr.id}|${s.name.trim()}|${at.getTime()}`) }; progress.certs.push(c); await saveProgress(); }
-      try { await printHtml(`CodeTakhti certificate ${s.name}`, certHtml({ name: c.name, course: tr.t[0], lessons: tr.items.length, topics: tr.items.filter((_, i) => i % 2 === 0).map((l) => l.t[0]).join(', '), date: dateText(at), id: c.id })); } catch (e) { toast(e.message, 'bad'); }
+      try { await printHtml(`CodeTakhti certificate ${s.name}`, certHtml({ name: c.name, course: en(tr.t), lessons: tr.items.length, topics: tr.items.filter((_, i) => i % 2 === 0).map((l) => en(l.t)).join(', '), date: dateText(at), id: c.id })); } catch (e) { toast(e.message, 'bad'); }
     } }, icon('award', 20), t('Make certificate')) : h('button', { class: 'btn', type: 'button', onclick: () => app.nav('learn') }, t('Continue learning'))); }),
     h('p', { class: 'hint' }, t('The certificate says that it was made on your own phone. It is a record of your learning, not a verified document.')));
 }
@@ -68,9 +69,9 @@ export function unpack(text) {
   return clean(a);
 }
 function clean(a) {
-  if (!a || typeof a.title !== 'string' || !['py', 'js'].includes(a.lang)) throw new Error(t('This is not a CodeTakhti assignment.'));
+  if (!a || typeof a.title !== 'string' || !RUNNABLE.includes(a.lang)) throw new Error(t('This is not a CodeTakhti assignment.'));
   const str = (v, n) => String(v || '').slice(0, n);
-  return { id: str(a.id, 40), title: str(a.title, 120), by: str(a.by, 80), text: str(a.text, 5000), due: str(a.due, 20), lang: a.lang, start: str(a.start, 20000), tests: (Array.isArray(a.tests) ? a.tests : []).slice(0, 30).map((x) => (x.fn ? { fn: str(x.fn, 60), args: Array.isArray(x.args) ? x.args : [], want: x.want === undefined ? null : x.want } : { stdin: str(x.stdin, 5000), want: str(x.want, 10000) })) };
+  return { id: str(a.id, 40), title: str(a.title, 120), by: str(a.by, 80), text: str(a.text, 5000), due: str(a.due, 20), lang: a.lang, start: str(a.start, 20000), tests: (Array.isArray(a.tests) ? a.tests : []).slice(0, 30).map((x) => (x.fn ? { fn: str(x.fn, 60), args: Array.isArray(x.args) ? x.args : [], want: x.want === undefined ? null : x.want } : x.types ? { types: str(x.types, 3000), say: str(x.say, 300), use: (Array.isArray(x.use) ? x.use : []).slice(0, 5).map((v) => str(v, 60)) } : { stdin: str(x.stdin, 5000), want: str(x.want, 10000) })) };
 }
 export async function assignView(app) {
   await load(); const mine = projects.filter((p) => p.assign);
@@ -84,21 +85,21 @@ export async function assignEdit(app, { id }) {
   await load(); const old = data.made.find((x) => x.id === id);
   const a = old ? structuredClone(old) : { id: newId(), title: '', by: settings.student.name || '', text: '', due: '', lang: 'py', start: '', tests: [{ stdin: '', want: '' }], works: [] };
   const tests = h('div'); const page = h('div', { class: 'page form' });
-  const drawTests = () => clear(tests, a.tests.map((x, i) => (x.fn ? h('pre', { class: 'code-block', dir: 'ltr' }, `${x.fn}(${x.args.map((v) => JSON.stringify(v)).join(', ')}) = ${JSON.stringify(x.want)}`) : h('div', { class: 'test-edit' }, h('b', null, t('Test {n}', { n: i + 1 })), field(t('What the student types (one per line)'), x.stdin, (v) => { x.stdin = v; }, { rows: 2, code: true }), field(t('What the program must print'), x.want, (v) => { x.want = v; }, { rows: 2, code: true }), a.tests.length > 1 ? h('button', { class: 'btn small', type: 'button', onclick: () => { a.tests.splice(i, 1); drawTests(); } }, t('Remove')) : null))), a.tests[0] && a.tests[0].fn ? null : h('button', { class: 'btn small', type: 'button', onclick: () => { a.tests.push({ stdin: '', want: '' }); drawTests(); } }, t('Add a test')));
+  const drawTests = () => clear(tests, a.tests.map((x, i) => (x.fn ? h('pre', { class: 'code-block', dir: 'ltr' }, `${x.fn}(${x.args.map((v) => JSON.stringify(v)).join(', ')}) = ${JSON.stringify(x.want)}`) : x.types ? h('pre', { class: 'code-block', dir: 'ltr' }, x.say) : h('div', { class: 'test-edit' }, h('b', null, t('Test {n}', { n: i + 1 })), field(t('What the student types (one per line)'), x.stdin, (v) => { x.stdin = v; }, { rows: 2, code: true }), field(t('What the program must print'), x.want, (v) => { x.want = v; }, { rows: 2, code: true }), a.tests.length > 1 ? h('button', { class: 'btn small', type: 'button', onclick: () => { a.tests.splice(i, 1); drawTests(); } }, t('Remove')) : null))), a.tests[0] && a.tests[0].fn ? null : h('button', { class: 'btn small', type: 'button', onclick: () => { a.tests.push({ stdin: '', want: '' }); drawTests(); } }, t('Add a test')));
   const draw = () => {
     clear(page, h('button', { class: 'btn', type: 'button', onclick: () => pickProblem((p) => { Object.assign(a, { title: L(p.t), text: L(p.d).replaceAll('`', ''), lang: p.lang, start: p.start, tests: structuredClone(p.tests) }); draw(); }) }, t('Start from a practice problem')),
       field(t('Title'), a.title, (v) => { a.title = v; }), field(t('Teacher'), a.by, (v) => { a.by = v; }), field(t('Instructions'), a.text, (v) => { a.text = v; }, { rows: 5 }), field(t('Due date (optional)'), a.due, (v) => { a.due = v; }, { type: 'date' }),
-      h('label', { class: 'field' }, h('span', null, t('Language')), h('select', { onchange: (e) => { a.lang = e.target.value; } }, h('option', { value: 'py', selected: a.lang === 'py' }, 'Python'), h('option', { value: 'js', selected: a.lang === 'js' }, 'JavaScript'))), field(t('Starter code (optional)'), a.start, (v) => { a.start = v; }, { rows: 5, code: true }),
+      h('label', { class: 'field' }, h('span', null, t('Language')), h('select', { onchange: (e) => { a.lang = e.target.value; } }, RUNNABLE.map((k) => h('option', { value: k, selected: a.lang === k }, langName(k))))), field(t('Starter code (optional)'), a.start, (v) => { a.start = v; }, { rows: 5, code: true }),
       h('h2', null, t('Tests')), h('p', { class: 'hint' }, t('The first test is shown to students. The others are hidden on screen, but a determined student could find them in the file.')), tests,
       h('button', { class: 'btn primary wide', type: 'button', onclick: async () => {
         if (!a.title.trim()) { toast(t('Type a title'), 'bad'); return; }
-        a.tests = a.tests.filter((x) => x.fn || x.want.trim()); const i = data.made.findIndex((x) => x.id === a.id); if (i >= 0) data.made[i] = a; else data.made.unshift(a);
+        a.tests = a.tests.filter((x) => x.fn || x.types || x.want.trim()); const i = data.made.findIndex((x) => x.id === a.id); if (i >= 0) data.made[i] = a; else data.made.unshift(a);
         await save(); app.nav('assign-one', { id: a.id }, true);
       } }, t('Save assignment'))); drawTests();
   };
   draw(); return page;
 }
-function pickProblem(done) { let api; dialog(t('Practice problems'), h('div', null, PROBLEMS.map((p) => h('button', { type: 'button', class: 'sheet-item', onclick: () => { api.close(); done(p); } }, icon('target', 18), h('span', null, L(p.t), h('small', null, p.lang === 'py' ? 'Python' : 'JavaScript'))))), [], { ref: (x) => { api = x; }, class: 'tall' }); }
+function pickProblem(done) { let api; dialog(t('Practice problems'), h('div', null, PROBLEMS.map((p) => h('button', { type: 'button', class: 'sheet-item', onclick: () => { api.close(); done(p); } }, icon('target', 18), h('span', null, L(p.t), h('small', null, langName(p.lang)))))), [], { ref: (x) => { api = x; }, class: 'tall' }); }
 export async function assignOne(app, { id }) {
   await load(); const a = data.made.find((x) => x.id === id); if (!a) return h('p', { class: 'page' }, t('This assignment was deleted.'));
   const list = h('div'); const code = pack(a);
@@ -116,7 +117,7 @@ export async function assignOne(app, { id }) {
 async function begin(app, a) {
   const have = projects.find((p) => p.assign && p.assign.id === a.id);
   const ok = await dialog(a.title, h('div', null, h('p', { class: 'muted' }, [a.by, LANG_NAME[a.lang], a.due ? `${t('due')} ${a.due}` : ''].filter(Boolean).join(', ')), h('p', { class: 'pre' }, a.text), have ? h('p', { class: 'hint' }, t('You already started this assignment.')) : null), have ? [{ label: t('Open my work'), value: 'open', kind: 'primary' }] : [{ label: t('Not now'), value: false }, { label: t('Start'), value: true, kind: 'primary' }]);
-  if (ok === 'open') app.openProject(have); else if (ok) app.openProject(await createProject(a.title, a.lang === 'py' ? 'python' : 'js', { [a.lang === 'py' ? 'main.py' : 'main.js']: a.start || '' }, { assign: a }));
+  if (ok === 'open') app.openProject(have); else if (ok) app.openProject(await createProject(a.title, LANGS[a.lang].kind, { [LANGS[a.lang].main]: a.start || '' }, { assign: a }));
 }
 async function openFile(app) { try { const f = await pickFile(); if (f) await begin(app, unpack(b64ToText(f.data))); } catch (e) { toast(e.message, 'bad'); } }
 async function paste(app) { let v = ''; const ok = await dialog(t('Paste code'), h('div', null, field(t('The code starts with CTA1:'), '', (x) => { v = x; }, { rows: 5, code: true })), [{ label: t('Cancel'), value: false }, { label: t('Open'), value: true, kind: 'primary' }]); if (ok) try { await begin(app, unpack(v)); } catch (e) { toast(e.message, 'bad'); } }
@@ -136,7 +137,7 @@ async function scan(app) {
 }
 /** Student side: check the open project against its assignment, then send it. */
 export async function checkAssignment(app, ide) {
-  const a = ide.p.assign; await ide.saveNow(); const file = ide.active && langOf(ide.active.path) === a.lang ? ide.active.path : a.lang === 'py' ? 'main.py' : 'main.js'; const code = await ide.read(file); const s = settings.student;
+  const a = ide.p.assign; await ide.saveNow(); const file = ide.active && langOf(ide.active.path) === a.lang ? ide.active.path : LANGS[a.lang].main; const code = await ide.read(file); const s = settings.student;
   const box = h('div', { 'aria-live': 'polite' }, h('p', { class: 'muted' }, t('Checking...')));
   const send = async () => { if (!s.name.trim()) { toast(t('Type your name first'), 'bad'); return undefined; } setSetting('student', s); try { await shareFile(`${a.title} ${s.roll || s.name}.ctwork`, 'application/octet-stream', textToB64(JSON.stringify({ kind: 'ctwork', aid: a.id, title: a.title, name: s.name.trim(), roll: s.roll.trim(), code, at: Date.now() }))); return true; } catch (e) { toast(e.message, 'bad'); return undefined; } };
   dialog(a.title, h('div', null, h('p', { class: 'pre' }, a.text), h('h3', null, `${t('Checking {name}', { name: file })}`), box, field(t('Name'), s.name, (v) => { s.name = v; }), field(t('Roll number'), s.roll, (v) => { s.roll = v; })), [{ label: t('Send to teacher'), kind: 'primary', run: send }], { class: 'tall' });

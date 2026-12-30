@@ -6,6 +6,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -88,7 +89,7 @@ final class AssetRouter {
 
     Reply route(String url) {
         try {
-            URI uri = new URI(url);
+            URI uri = parseUrl(url);
             String host = uri.getHost();
             String path = uri.getPath() == null ? "/" : uri.getPath();
             if (APP_HOST.equals(host)) {
@@ -103,10 +104,23 @@ final class AssetRouter {
         return text(404, "Not Found", "Not found");
     }
 
+    /** Browsers leave signs such as "|" in the part after "?", which Java refuses. */
+    private static URI parseUrl(String url) throws URISyntaxException {
+        try {
+            return new URI(url);
+        } catch (URISyntaxException e) {
+            int query = url.indexOf('?');
+            if (query < 0) {
+                throw e;
+            }
+            return new URI(url.substring(0, query));
+        }
+    }
+
     private Reply app(String path, String query) {
         if (path.equals("/__stdin")) {
             Map<String, String> q = parse(query);
-            Reply reply = new Reply(200, "OK", "text/plain", stdin.open(q.get("sid"), q.get("n")));
+            Reply reply = new Reply(200, "OK", "text/plain", stdin.open(q.get("sid"), q.get("n"), q.get("w")));
             reply.headers.put("Cache-Control", "no-store");
             return reply;
         }
@@ -139,9 +153,15 @@ final class AssetRouter {
             hook.headers.put("Cache-Control", "no-store");
             return hook;
         }
-        String name = path.endsWith("/") ? path + "index.html" : path;
         // Prepared copies (with console and loop protection) win over the originals.
         String[] roots = {"preview/" + project, "projects/" + project};
+        // A program of the person answers all addresses of its site, except for ready files.
+        boolean server = files.resolve("preview/" + project + "/__server").isFile();
+        if (server ? !isAsset(path) : isPhpPage(roots, path)) {
+            return new Reply(200, "OK", "text/html",
+                    new ByteArrayInputStream(PHP_PAGE.getBytes(StandardCharsets.UTF_8)));
+        }
+        String name = path.endsWith("/") ? path + "index.html" : path;
         for (String root : roots) {
             File base = files.resolve(root);
             File file = files.resolve(root + name);
@@ -153,6 +173,31 @@ final class AssetRouter {
         }
         return text(404, "Not Found", "CodeTakhti preview: \"" + name.substring(1)
                 + "\" is not in this project. Check the file name and folder.");
+    }
+
+    private static boolean isAsset(String path) {
+        return path.startsWith("/__out/") || path.matches(
+                "(?i).*\\.(css|m?js|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf|mp3|wav|ogg|mp4|webm|wasm)");
+    }
+
+    /** PHP and Go run in the workspace. Such an address gets this empty page, which asks for its content. */
+    private static final String PHP_PAGE = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+            + "<script src=\"/__ct/hook.js\" data-php=\"open\"></script></head><body></body></html>";
+
+    private boolean isPhpPage(String[] roots, String path) throws IOException {
+        if (path.matches("(?i).*\\.php(/.*)?")) {
+            return true;
+        }
+        if (path.contains("..")) {
+            return false;
+        }
+        for (String root : roots) { // a folder with an index.php
+            File folder = files.resolve(root + (path.equals("/") ? "" : path));
+            if (new File(folder, "index.php").isFile()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Reply text(int status, String reason, String message) {

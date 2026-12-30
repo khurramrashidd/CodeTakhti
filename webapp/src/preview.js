@@ -30,7 +30,8 @@ export function guardJs(code, module) {
 }
 const lineAt = (s, i) => s.slice(0, i).split('\n').length;
 
-export function prepareHtml(html, file, problems) {
+/** php: the page belongs to a PHP site, so its forms and requests go to our small server. 'all': every address does. */
+export function prepareHtml(html, file, problems, php) {
   let out = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (all, attrs, body, at) => {
     if (/\bsrc\s*=/i.test(attrs) || !body.trim()) return all;
     const type = (attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
@@ -40,7 +41,7 @@ export function prepareHtml(html, file, problems) {
     return `<script${attrs}>${g.code}</script>`;
   });
   const block = settings.low ? '<meta http-equiv="Content-Security-Policy" content="default-src \'self\' \'unsafe-inline\' \'unsafe-eval\' data: blob:">' : '';
-  const hook = `${block}<script src="/__ct/hook.js"></script>`;
+  const hook = `${block}<script src="/__ct/hook.js"${php ? ` data-php="${php === 'all' ? 'all' : 'page'}"` : ''}></script>`;
   if (/<head\b[^>]*>/i.test(out)) out = out.replace(/<head\b[^>]*>/i, (m) => m + hook);
   else if (/<html\b[^>]*>/i.test(out)) out = out.replace(/<html\b[^>]*>/i, (m) => m + hook);
   else if (/<!doctype[^>]*>/i.test(out)) out = out.replace(/<!doctype[^>]*>/i, (m) => m + hook);
@@ -49,7 +50,7 @@ export function prepareHtml(html, file, problems) {
   return out;
 }
 /** files: [{path, text}] of the project's text files. */
-export async function preparePreview(pid, files) {
+export async function preparePreview(pid, files, php) {
   const problems = [];
   const dir = `preview/${pid}`;
   if (await fs.exists(dir)) await fs.remove(dir);
@@ -58,7 +59,7 @@ export async function preparePreview(pid, files) {
     if (/\.html?$/i.test(f.path)) for (const m of f.text.matchAll(/<script\b[^>]*type\s*=\s*["']?module[^>]*>/gi)) { const s = m[0].match(/src\s*=\s*["']([^"']+)/i); if (s) modules.add(s[1].replace(/^\.?\//, '')); }
   }
   for (const f of files) {
-    if (/\.html?$/i.test(f.path)) await fs.write(`${dir}/${f.path}`, prepareHtml(f.text, f.path, problems));
+    if (/\.html?$/i.test(f.path)) await fs.write(`${dir}/${f.path}`, prepareHtml(f.text, f.path, problems, php));
     else if (/\.m?js$/i.test(f.path)) {
       const g = guardJs(f.text, modules.has(f.path) || /^\s*(import|export)\s/m.test(f.text));
       if (g.error) problems.push({ ...g.error, file: f.path });

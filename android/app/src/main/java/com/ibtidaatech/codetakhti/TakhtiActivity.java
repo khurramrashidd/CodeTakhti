@@ -246,6 +246,7 @@ public class TakhtiActivity extends FlutterActivity {
         try {
             PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
             out.put("version", p.versionName);
+            out.put("build", Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : oldCode(p));
         } catch (PackageManager.NameNotFoundException e) {
             out.put("version", "");
         }
@@ -261,6 +262,11 @@ public class TakhtiActivity extends FlutterActivity {
             out.put("webview", web == null ? "" : web.versionName);
         }
         return out;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long oldCode(PackageInfo p) {
+        return p.versionCode;
     }
 
     // ---- pick, save, share, print ------------------------------------------------

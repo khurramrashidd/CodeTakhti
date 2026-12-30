@@ -11,9 +11,9 @@ import java.util.Map;
  *
  * A running program asks for a line with a blocking request to /__stdin. The
  * response body is a stream whose first read() waits here until the workspace
- * delivers the line, so no other request is held up. After WAIT_MS it answers
- * "W" and the program simply asks again, which means a stopped program can
- * never leave a thread waiting for long.
+ * delivers the line, so no other request is held up. After WAIT_MS, or a shorter
+ * time that the program chose, it answers "W" and the program simply goes on or
+ * asks again, which means a stopped program can never leave a thread waiting for long.
  */
 final class StdinHub {
     static final long WAIT_MS = 15000;
@@ -36,8 +36,8 @@ final class StdinHub {
         notifyAll();
     }
 
-    private synchronized String take(String session, String number) throws InterruptedException {
-        long end = System.currentTimeMillis() + WAIT_MS;
+    private synchronized String take(String session, String number, long limit) throws InterruptedException {
+        long end = System.currentTimeMillis() + limit;
         while (true) {
             String line = lines.remove(key(session, number));
             if (line != null) {
@@ -54,7 +54,10 @@ final class StdinHub {
         }
     }
 
-    InputStream open(final String session, final String number) {
+    /** millis: how long to wait, or null for the usual time. */
+    InputStream open(final String session, final String number, String millis) {
+        final long limit = millis != null && millis.matches("\\d{1,5}")
+                ? Math.min(WAIT_MS, Long.parseLong(millis)) : WAIT_MS;
         return new InputStream() {
             private byte[] data;
             private int at;
@@ -62,7 +65,7 @@ final class StdinHub {
             private void load() throws IOException {
                 if (data == null) {
                     try {
-                        data = take(session, number).getBytes(StandardCharsets.UTF_8);
+                        data = take(session, number, limit).getBytes(StandardCharsets.UTF_8);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         throw new IOException("Interrupted");

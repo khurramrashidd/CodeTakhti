@@ -3,3 +3,4 @@ analyzer:
     - webapp/**
     - tools/**
     - build/**
+    - android/**

@@ -14,7 +14,7 @@ export async function open({ width = 390, height = 780, mobile = true, scale = 2
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(`${m.type()}: ${m.text()} @${m.location().url}`); }); page.on('pageerror', (e) => log.push('pageerror: ' + e.message + '\n' + (e.stack || '').slice(0, 600)));
   await ctx.route(/codetakhti\.invalid/, async (route) => { try { const r = await fetch(`http://127.0.0.1:${port}/route?u=${encodeURIComponent(route.request().url())}`); await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) }); } catch { route.abort().catch(() => {}); } });
   const PASS = 'pass-' + Math.random();
-  const android = { 'app.info': () => ({ version: '1.0.0', ramMb: 6000, lowRam: false, sdk: 35 }), 'app.ready': () => true, 'app.theme': () => true, 'app.openUrl': (a) => { mock.opened.push(a.url); return true; }, 'clip.set': (a) => { mock.clip = a.text; return true; }, 'clip.get': () => mock.clip, 'file.pick': () => mock.pick, 'file.save': (a) => { mock.saved.push(a); return true; }, 'file.share': (a) => { mock.shared.push(a); return true; }, print: (a) => { mock.printed.push(a); return true; } };
+  const android = { 'app.info': () => ({ version: '1.0.0', build: 1, ramMb: 6000, lowRam: false, sdk: 35 }), 'app.ready': () => true, 'app.theme': () => true, 'app.openUrl': (a) => { mock.opened.push(a.url); return true; }, 'clip.set': (a) => { mock.clip = a.text; return true; }, 'clip.get': () => mock.clip, 'file.pick': () => mock.pick, 'file.save': (a) => { mock.saved.push(a); return true; }, 'file.share': (a) => { mock.shared.push(a); return true; }, print: (a) => { mock.printed.push(a); return true; } };
   await ctx.exposeBinding('__host', async (src, pass, id, method, args) => {
     if (pass !== PASS) { calls.push(['REFUSED', method, src.frame.url()]); return; }
     calls.push([method, args]); let ok = true; let value;
@@ -31,3 +31,13 @@ export async function open({ width = 390, height = 780, mobile = true, scale = 2
   return { restart, port, page, ctx, log, calls, mock, dir, native, close: async () => { await browser.close(); java.kill(); } };
 }
 export const code = (page, text) => page.evaluate((t) => { const v = document.querySelector('.ed-host .cm-content').cmTile?.view || document.querySelector('.ed-host .cm-content').cmView?.view; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, text);
+/** window.TS in the page: the compiler and the runner, joined as in engine.js. */
+export const typescript = (page) => page.evaluate(() => {
+  if (window.TS) return;
+  window.TS = {
+    n: 1, asked: {}, ask(job, d) { if (!this.m) { this.m = new Worker('/ts-worker.js'); this.m.onmessage = ({ data }) => { this.asked[data.n](data); delete this.asked[data.n]; }; } const n = this.n++; const t = performance.now(); return new Promise((r, j) => { this.asked[n] = (x) => { this.took = Math.round(performance.now() - t); if (x.error !== undefined) j(new Error(x.error)); else r(x.value); }; this.m.postMessage({ ...d, job, n }); }); },
+    async run(files, entry = 'main.ts', stdin = [], sid = '') { const t = performance.now(); const made = await this.ask('compile', { files, entry }); const compile = this.took; if (made.error) return { ...made, out: '', compile }; return { ...(await this.go({ job: 'modules', ...made, stdin, sid })), compile, ms: Math.round(performance.now() - t) }; },
+    async tests(code, tests) { const made = await this.ask('tests', { code, tests }); if (made.error) return made; return this.go({ job: 'moduleTests', ...made, tests }); },
+    go(d) { this.w = this.w || new Worker('/js-worker.js'); let out = ''; let err = ''; return new Promise((r) => { this.w.onmessage = ({ data: m }) => { if (m.type === 'out') out += m.text; else if (m.type === 'err' || m.type === 'warn') err += m.text; else if (m.type === 'done') r({ ...(m.value || { error: { type: 'FATAL', msg: m.error, text: m.error } }), out, err }); }; this.w.postMessage({ id: 1, sid: '', ...d }); }); },
+  };
+});

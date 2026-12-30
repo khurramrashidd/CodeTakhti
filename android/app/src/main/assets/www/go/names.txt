@@ -1,0 +1,5025 @@
+P zip archive/zip
+T Compressor type
+T Decompressor type
+C Deflate
+V ErrAlgorithm error
+V ErrChecksum error
+V ErrFormat error
+V ErrInsecurePath error
+T File struct
+f FileHeader FileHeader
+m DataOffset () (offset int64, err error)
+m Open () (io.ReadCloser, error)
+m OpenRaw () (io.Reader, error)
+T FileHeader struct
+f Name string
+f Comment string
+f NonUTF8 bool
+f CreatorVersion uint16
+f ReaderVersion uint16
+f Flags uint16
+f Method uint16
+f Modified time.Time
+f ModifiedTime uint16
+f ModifiedDate uint16
+f CRC32 uint32
+f CompressedSize uint32
+f UncompressedSize uint32
+f CompressedSize64 uint64
+f UncompressedSize64 uint64
+f Extra []byte
+f ExternalAttrs uint32
+m FileInfo () fs.FileInfo
+m ModTime () time.Time
+m SetModTime (t time.Time)
+m Mode () (mode fs.FileMode)
+m SetMode (mode fs.FileMode)
+F FileInfoHeader (fi fs.FileInfo) (*FileHeader, error)
+F NewReader (r io.ReaderAt, size int64) (*Reader, error)
+F NewWriter (w io.Writer) *Writer
+F OpenReader (name string) (*ReadCloser, error)
+T ReadCloser struct
+f Reader Reader
+m Close () error
+T Reader struct
+f File []*File
+f Comment string
+m RegisterDecompressor (method uint16, dcomp Decompressor)
+m Open (name string) (fs.File, error)
+F RegisterCompressor (method uint16, comp Compressor)
+F RegisterDecompressor (method uint16, dcomp Decompressor)
+C Store
+T Writer struct
+m SetOffset (n int64)
+m Flush () error
+m SetComment (comment string) error
+m Close () error
+m Create (name string) (io.Writer, error)
+m CreateHeader (fh *FileHeader) (io.Writer, error)
+m CreateRaw (fh *FileHeader) (io.Writer, error)
+m Copy (f *File) error
+m RegisterCompressor (method uint16, comp Compressor)
+m AddFS (fsys fs.FS) error
+P bufio bufio
+V ErrAdvanceTooFar error
+V ErrBadReadCount error
+V ErrBufferFull error
+V ErrFinalToken error
+V ErrInvalidUnreadByte error
+V ErrInvalidUnreadRune error
+V ErrNegativeAdvance error
+V ErrNegativeCount error
+V ErrTooLong error
+C MaxScanTokenSize
+F NewReadWriter (r *Reader, w *Writer) *ReadWriter
+F NewReader (rd io.Reader) *Reader
+F NewReaderSize (rd io.Reader, size int) *Reader
+F NewScanner (r io.Reader) *Scanner
+F NewWriter (w io.Writer) *Writer
+F NewWriterSize (w io.Writer, size int) *Writer
+T ReadWriter struct
+f Reader *Reader
+f Writer *Writer
+T Reader struct
+m Size () int
+m Reset (r io.Reader)
+m Peek (n int) ([]byte, error)
+m Discard (n int) (discarded int, err error)
+m Read (p []byte) (n int, err error)
+m ReadByte () (byte, error)
+m UnreadByte () error
+m ReadRune () (r rune, size int, err error)
+m UnreadRune () error
+m Buffered () int
+m ReadSlice (delim byte) (line []byte, err error)
+m ReadLine () (line []byte, isPrefix bool, err error)
+m ReadBytes (delim byte) ([]byte, error)
+m ReadString (delim byte) (string, error)
+m WriteTo (w io.Writer) (n int64, err error)
+F ScanBytes (data []byte, atEOF bool) (advance int, token []byte, err error)
+F ScanLines (data []byte, atEOF bool) (advance int, token []byte, err error)
+F ScanRunes (data []byte, atEOF bool) (advance int, token []byte, err error)
+F ScanWords (data []byte, atEOF bool) (advance int, token []byte, err error)
+T Scanner struct
+m Err () error
+m Bytes () []byte
+m Text () string
+m Scan () bool
+m Buffer (buf []byte, max int)
+m Split (split SplitFunc)
+T SplitFunc type
+T Writer struct
+m Size () int
+m Reset (w io.Writer)
+m Flush () error
+m Available () int
+m AvailableBuffer () []byte
+m Buffered () int
+m Write (p []byte) (nn int, err error)
+m WriteByte (c byte) error
+m WriteRune (r rune) (size int, err error)
+m WriteString (s string) (int, error)
+m ReadFrom (r io.Reader) (n int64, err error)
+P bytes bytes
+T Buffer struct
+m Bytes () []byte
+m AvailableBuffer () []byte
+m String () string
+m Peek (n int) ([]byte, error)
+m Len () int
+m Cap () int
+m Available () int
+m Truncate (n int)
+m Reset ()
+m Grow (n int)
+m Write (p []byte) (n int, err error)
+m WriteString (s string) (n int, err error)
+m ReadFrom (r io.Reader) (n int64, err error)
+m WriteTo (w io.Writer) (n int64, err error)
+m WriteByte (c byte) error
+m WriteRune (r rune) (n int, err error)
+m Read (p []byte) (n int, err error)
+m Next (n int) []byte
+m ReadByte () (byte, error)
+m ReadRune () (r rune, size int, err error)
+m UnreadRune () error
+m UnreadByte () error
+m ReadBytes (delim byte) (line []byte, err error)
+m ReadString (delim byte) (line string, err error)
+F Clone (b []byte) []byte
+F Compare (a []byte, b []byte) int
+F Contains (b []byte, subslice []byte) bool
+F ContainsAny (b []byte, chars string) bool
+F ContainsFunc (b []byte, f func(rune) bool) bool
+F ContainsRune (b []byte, r rune) bool
+F Count (s []byte, sep []byte) int
+F Cut (s []byte, sep []byte) (before []byte, after []byte, found bool)
+F CutLast (s []byte, sep []byte) (before []byte, after []byte, found bool)
+F CutPrefix (s []byte, prefix []byte) (after []byte, found bool)
+F CutSuffix (s []byte, suffix []byte) (before []byte, found bool)
+F Equal (a []byte, b []byte) bool
+F EqualFold (s []byte, t []byte) bool
+V ErrTooLarge error
+F Fields (s []byte) [][]byte
+F FieldsFunc (s []byte, f func(rune) bool) [][]byte
+F FieldsFuncSeq (s []byte, f func(rune) bool) iter.Seq[[]byte]
+F FieldsSeq (s []byte) iter.Seq[[]byte]
+F HasPrefix (s []byte, prefix []byte) bool
+F HasSuffix (s []byte, suffix []byte) bool
+F Index (s []byte, sep []byte) int
+F IndexAny (s []byte, chars string) int
+F IndexByte (b []byte, c byte) int
+F IndexFunc (s []byte, f func(r rune) bool) int
+F IndexRune (s []byte, r rune) int
+F Join (s [][]byte, sep []byte) []byte
+F LastIndex (s []byte, sep []byte) int
+F LastIndexAny (s []byte, chars string) int
+F LastIndexByte (s []byte, c byte) int
+F LastIndexFunc (s []byte, f func(r rune) bool) int
+F Lines (s []byte) iter.Seq[[]byte]
+F Map (mapping func(r rune) rune, s []byte) []byte
+C MinRead
+F NewBuffer (buf []byte) *Buffer
+F NewBufferString (s string) *Buffer
+F NewReader (b []byte) *Reader
+T Reader struct
+m Len () int
+m Size () int64
+m Read (b []byte) (n int, err error)
+m ReadAt (b []byte, off int64) (n int, err error)
+m ReadByte () (byte, error)
+m UnreadByte () error
+m ReadRune () (ch rune, size int, err error)
+m UnreadRune () error
+m Seek (offset int64, whence int) (int64, error)
+m WriteTo (w io.Writer) (n int64, err error)
+m Reset (b []byte)
+F Repeat (b []byte, count int) []byte
+F Replace (s []byte, old []byte, new []byte, n int) []byte
+F ReplaceAll (s []byte, old []byte, new []byte) []byte
+F Runes (s []byte) []rune
+F Split (s []byte, sep []byte) [][]byte
+F SplitAfter (s []byte, sep []byte) [][]byte
+F SplitAfterN (s []byte, sep []byte, n int) [][]byte
+F SplitAfterSeq (s []byte, sep []byte) iter.Seq[[]byte]
+F SplitN (s []byte, sep []byte, n int) [][]byte
+F SplitSeq (s []byte, sep []byte) iter.Seq[[]byte]
+F Title (s []byte) []byte
+F ToLower (s []byte) []byte
+F ToLowerSpecial (c unicode.SpecialCase, s []byte) []byte
+F ToTitle (s []byte) []byte
+F ToTitleSpecial (c unicode.SpecialCase, s []byte) []byte
+F ToUpper (s []byte) []byte
+F ToUpperSpecial (c unicode.SpecialCase, s []byte) []byte
+F ToValidUTF8 (s []byte, replacement []byte) []byte
+F Trim (s []byte, cutset string) []byte
+F TrimFunc (s []byte, f func(r rune) bool) []byte
+F TrimLeft (s []byte, cutset string) []byte
+F TrimLeftFunc (s []byte, f func(r rune) bool) []byte
+F TrimPrefix (s []byte, prefix []byte) []byte
+F TrimRight (s []byte, cutset string) []byte
+F TrimRightFunc (s []byte, f func(r rune) bool) []byte
+F TrimSpace (s []byte) []byte
+F TrimSuffix (s []byte, suffix []byte) []byte
+P cmp cmp
+F Compare [T Ordered](x T, y T) int
+F Less [T Ordered](x T, y T) bool
+F Or [T comparable](vals ...T) T
+T Ordered interface
+P flate compress/flate
+C BestCompression
+C BestSpeed
+T CorruptInputError type
+m Error () string
+C DefaultCompression
+C HuffmanOnly
+T InternalError type
+m Error () string
+F NewReader (r io.Reader) io.ReadCloser
+F NewReaderDict (r io.Reader, dict []byte) io.ReadCloser
+F NewWriter (w io.Writer, level int) (*Writer, error)
+F NewWriterDict (w io.Writer, level int, dict []byte) (*Writer, error)
+C NoCompression
+T ReadError struct
+f Offset int64
+f Err error
+m Error () string
+T Reader interface
+m Read (p []byte) (n int, err error)
+m ReadByte () (byte, error)
+T Resetter interface
+m Reset (r io.Reader, dict []byte) error
+T WriteError struct
+f Offset int64
+f Err error
+m Error () string
+T Writer struct
+m Write (data []byte) (n int, err error)
+m Flush () error
+m Close () error
+m Reset (dst io.Writer)
+P gzip compress/gzip
+C BestCompression
+C BestSpeed
+C DefaultCompression
+V ErrChecksum error
+V ErrHeader error
+T Header struct
+f Comment string
+f Extra []byte
+f ModTime time.Time
+f Name string
+f OS byte
+C HuffmanOnly
+F NewReader (r io.Reader) (*Reader, error)
+F NewWriter (w io.Writer) *Writer
+F NewWriterLevel (w io.Writer, level int) (*Writer, error)
+C NoCompression
+T Reader struct
+f Header Header
+m Reset (r io.Reader) error
+m Multistream (ok bool)
+m Read (p []byte) (n int, err error)
+m Close () error
+T Writer struct
+f Header Header
+m Reset (w io.Writer)
+m Write (p []byte) (int, error)
+m Flush () error
+m Close () error
+P zlib compress/zlib
+C BestCompression
+C BestSpeed
+C DefaultCompression
+V ErrChecksum error
+V ErrDictionary error
+V ErrHeader error
+C HuffmanOnly
+F NewReader (r io.Reader) (io.ReadCloser, error)
+F NewReaderDict (r io.Reader, dict []byte) (io.ReadCloser, error)
+F NewWriter (w io.Writer) *Writer
+F NewWriterLevel (w io.Writer, level int) (*Writer, error)
+F NewWriterLevelDict (w io.Writer, level int, dict []byte) (*Writer, error)
+C NoCompression
+T Resetter interface
+m Reset (r io.Reader, dict []byte) error
+T Writer struct
+m Reset (w io.Writer)
+m Write (p []byte) (n int, err error)
+m Flush () error
+m Close () error
+P heap container/heap
+F Fix (h Interface, i int)
+F Init (h Interface)
+T Interface interface
+m Len () int
+m Less (i int, j int) bool
+m Pop () any
+m Push (x any)
+m Swap (i int, j int)
+F Pop (h Interface) any
+F Push (h Interface, x any)
+F Remove (h Interface, i int) any
+P list container/list
+T Element struct
+f Value any
+m Next () *Element
+m Prev () *Element
+T List struct
+m Init () *List
+m Len () int
+m Front () *Element
+m Back () *Element
+m Remove (e *Element) any
+m PushFront (v any) *Element
+m PushBack (v any) *Element
+m InsertBefore (v any, mark *Element) *Element
+m InsertAfter (v any, mark *Element) *Element
+m MoveToFront (e *Element)
+m MoveToBack (e *Element)
+m MoveBefore (e *Element, mark *Element)
+m MoveAfter (e *Element, mark *Element)
+m PushBackList (other *List)
+m PushFrontList (other *List)
+F New () *List
+P ring container/ring
+F New (n int) *Ring
+T Ring struct
+f Value any
+m Next () *Ring
+m Prev () *Ring
+m Move (n int) *Ring
+m Link (s *Ring) *Ring
+m Unlink (n int) *Ring
+m Len () int
+m Do (f func(any))
+P context context
+F AfterFunc (ctx Context, f func()) (stop func() bool)
+F Background () Context
+T CancelCauseFunc type
+T CancelFunc type
+V Canceled error
+F Cause (c Context) error
+T Context interface
+m Deadline () (deadline time.Time, ok bool)
+m Done () <-chan struct{}
+m Err () error
+m Value (key any) any
+V DeadlineExceeded error
+F TODO () Context
+F WithCancel (parent Context) (ctx Context, cancel CancelFunc)
+F WithCancelCause (parent Context) (ctx Context, cancel CancelCauseFunc)
+F WithDeadline (parent Context, d time.Time) (Context, CancelFunc)
+F WithDeadlineCause (parent Context, d time.Time, cause error) (Context, CancelFunc)
+F WithTimeout (parent Context, timeout time.Duration) (Context, CancelFunc)
+F WithTimeoutCause (parent Context, timeout time.Duration, cause error) (Context, CancelFunc)
+F WithValue (parent Context, key any, val any) Context
+F WithoutCancel (parent Context) Context
+P aes crypto/aes
+C BlockSize
+T KeySizeError type
+m Error () string
+F NewCipher (key []byte) (cipher.Block, error)
+P cipher crypto/cipher
+T AEAD interface
+m NonceSize () int
+m Open (dst []byte, nonce []byte, ciphertext []byte, additionalData []byte) ([]byte, error)
+m Overhead () int
+m Seal (dst []byte, nonce []byte, plaintext []byte, additionalData []byte) []byte
+T Block interface
+m BlockSize () int
+m Decrypt (dst []byte, src []byte)
+m Encrypt (dst []byte, src []byte)
+T BlockMode interface
+m BlockSize () int
+m CryptBlocks (dst []byte, src []byte)
+F NewCBCDecrypter (b Block, iv []byte) BlockMode
+F NewCBCEncrypter (b Block, iv []byte) BlockMode
+F NewCFBDecrypter (block Block, iv []byte) Stream
+F NewCFBEncrypter (block Block, iv []byte) Stream
+F NewCTR (block Block, iv []byte) Stream
+F NewGCM (cipher Block) (AEAD, error)
+F NewGCMWithNonceSize (cipher Block, size int) (AEAD, error)
+F NewGCMWithRandomNonce (cipher Block) (AEAD, error)
+F NewGCMWithTagSize (cipher Block, tagSize int) (AEAD, error)
+F NewOFB (b Block, iv []byte) Stream
+T Stream interface
+m XORKeyStream (dst []byte, src []byte)
+T StreamReader struct
+f S Stream
+f R io.Reader
+m Read (dst []byte) (n int, err error)
+T StreamWriter struct
+f S Stream
+f W io.Writer
+f Err error
+m Write (src []byte) (n int, err error)
+m Close () error
+P hmac crypto/hmac
+F Equal (mac1 []byte, mac2 []byte) bool
+F New (h func() hash.Hash, key []byte) hash.Hash
+P md5 crypto/md5
+C BlockSize
+F New () hash.Hash
+C Size
+F Sum (data []byte) [16]byte
+P rand crypto/rand
+F Int (rand io.Reader, max *big.Int) (n *big.Int, err error)
+F Prime (r io.Reader, bits int) (*big.Int, error)
+F Read (b []byte) (n int, err error)
+V Reader io.Reader
+F Text () string
+P sha1 crypto/sha1
+C BlockSize
+F New () hash.Hash
+C Size
+F Sum (data []byte) [20]byte
+P sha256 crypto/sha256
+C BlockSize
+F New () hash.Hash
+F New224 () hash.Hash
+C Size
+C Size224
+F Sum224 (data []byte) [28]byte
+F Sum256 (data []byte) [32]byte
+P sha512 crypto/sha512
+C BlockSize
+F New () hash.Hash
+F New384 () hash.Hash
+F New512_224 () hash.Hash
+F New512_256 () hash.Hash
+C Size
+C Size224
+C Size256
+C Size384
+F Sum384 (data []byte) [48]byte
+F Sum512 (data []byte) [64]byte
+F Sum512_224 (data []byte) [28]byte
+F Sum512_256 (data []byte) [32]byte
+P subtle crypto/subtle
+F ConstantTimeByteEq (x uint8, y uint8) int
+F ConstantTimeCompare (x []byte, y []byte) int
+F ConstantTimeCopy (v int, x []byte, y []byte)
+F ConstantTimeEq (x int32, y int32) int
+F ConstantTimeLessOrEq (x int, y int) int
+F ConstantTimeSelect (v int, x int, y int) int
+F WithDataIndependentTiming (f func())
+F XORBytes (dst []byte, x []byte, y []byte) int
+P embed embed
+T FS struct
+m Open (name string) (fs.File, error)
+m ReadDir (name string) ([]fs.DirEntry, error)
+m ReadFile (name string) ([]byte, error)
+P encoding encoding
+T BinaryAppender interface
+m AppendBinary (b []byte) ([]byte, error)
+T BinaryMarshaler interface
+m MarshalBinary () (data []byte, err error)
+T BinaryUnmarshaler interface
+m UnmarshalBinary (data []byte) error
+T TextAppender interface
+m AppendText (b []byte) ([]byte, error)
+T TextMarshaler interface
+m MarshalText () (text []byte, err error)
+T TextUnmarshaler interface
+m UnmarshalText (text []byte) error
+P base32 encoding/base32
+T CorruptInputError type
+m Error () string
+T Encoding struct
+m WithPadding (padding rune) *Encoding
+m Encode (dst []byte, src []byte)
+m AppendEncode (dst []byte, src []byte) []byte
+m EncodeToString (src []byte) string
+m EncodedLen (n int) int
+m Decode (dst []byte, src []byte) (n int, err error)
+m AppendDecode (dst []byte, src []byte) ([]byte, error)
+m DecodeString (s string) ([]byte, error)
+m DecodedLen (n int) int
+V HexEncoding *Encoding
+F NewDecoder (enc *Encoding, r io.Reader) io.Reader
+F NewEncoder (enc *Encoding, w io.Writer) io.WriteCloser
+F NewEncoding (encoder string) *Encoding
+C NoPadding
+V StdEncoding *Encoding
+C StdPadding
+P base64 encoding/base64
+T CorruptInputError type
+m Error () string
+T Encoding struct
+m WithPadding (padding rune) *Encoding
+m Strict () *Encoding
+m Encode (dst []byte, src []byte)
+m AppendEncode (dst []byte, src []byte) []byte
+m EncodeToString (src []byte) string
+m EncodedLen (n int) int
+m AppendDecode (dst []byte, src []byte) ([]byte, error)
+m DecodeString (s string) ([]byte, error)
+m Decode (dst []byte, src []byte) (n int, err error)
+m DecodedLen (n int) int
+F NewDecoder (enc *Encoding, r io.Reader) io.Reader
+F NewEncoder (enc *Encoding, w io.Writer) io.WriteCloser
+F NewEncoding (encoder string) *Encoding
+C NoPadding
+V RawStdEncoding *Encoding
+V RawURLEncoding *Encoding
+V StdEncoding *Encoding
+C StdPadding
+V URLEncoding *Encoding
+P binary encoding/binary
+F Append (buf []byte, order ByteOrder, data any) ([]byte, error)
+T AppendByteOrder interface
+m AppendUint16 ([]byte, uint16) []byte
+m AppendUint32 ([]byte, uint32) []byte
+m AppendUint64 ([]byte, uint64) []byte
+m String () string
+F AppendUvarint (buf []byte, x uint64) []byte
+F AppendVarint (buf []byte, x int64) []byte
+V BigEndian bigEndian
+T ByteOrder interface
+m PutUint16 ([]byte, uint16)
+m PutUint32 ([]byte, uint32)
+m PutUint64 ([]byte, uint64)
+m String () string
+m Uint16 ([]byte) uint16
+m Uint32 ([]byte) uint32
+m Uint64 ([]byte) uint64
+F Decode (buf []byte, order ByteOrder, data any) (int, error)
+F Encode (buf []byte, order ByteOrder, data any) (int, error)
+V LittleEndian littleEndian
+C MaxVarintLen16
+C MaxVarintLen32
+C MaxVarintLen64
+V NativeEndian nativeEndian
+F PutUvarint (buf []byte, x uint64) int
+F PutVarint (buf []byte, x int64) int
+F Read (r io.Reader, order ByteOrder, data any) error
+F ReadUvarint (r io.ByteReader) (uint64, error)
+F ReadVarint (r io.ByteReader) (int64, error)
+F Size (v any) int
+F Uvarint (buf []byte) (uint64, int)
+F Varint (buf []byte) (int64, int)
+F Write (w io.Writer, order ByteOrder, data any) error
+P csv encoding/csv
+V ErrBareQuote error
+V ErrFieldCount error
+V ErrQuote error
+V ErrTrailingComma error
+F NewReader (r io.Reader) *Reader
+F NewWriter (w io.Writer) *Writer
+T ParseError struct
+f StartLine int
+f Line int
+f Column int
+f Err error
+m Error () string
+m Unwrap () error
+T Reader struct
+f Comma rune
+f Comment rune
+f FieldsPerRecord int
+f LazyQuotes bool
+f TrimLeadingSpace bool
+f ReuseRecord bool
+f TrailingComma bool
+m Read () (record []string, err error)
+m FieldPos (field int) (line int, column int)
+m InputOffset () int64
+m ReadAll () (records [][]string, err error)
+T Writer struct
+f Comma rune
+f UseCRLF bool
+m Write (record []string) error
+m Flush ()
+m Error () error
+m WriteAll (records [][]string) error
+P hex encoding/hex
+F AppendDecode (dst []byte, src []byte) ([]byte, error)
+F AppendEncode (dst []byte, src []byte) []byte
+F Decode (dst []byte, src []byte) (int, error)
+F DecodeString (s string) ([]byte, error)
+F DecodedLen (x int) int
+F Dump (data []byte) string
+F Dumper (w io.Writer) io.WriteCloser
+F Encode (dst []byte, src []byte) int
+F EncodeToString (src []byte) string
+F EncodedLen (n int) int
+V ErrLength error
+T InvalidByteError type
+m Error () string
+F NewDecoder (r io.Reader) io.Reader
+F NewEncoder (w io.Writer) io.Writer
+P json encoding/json
+F CallMethodsWithLegacySemantics (v bool) Options
+F Compact (dst *bytes.Buffer, src []byte) error
+T Decoder struct
+m UseNumber ()
+m DisallowUnknownFields ()
+m Decode (v any) error
+m Buffered () io.Reader
+m Token () (Token, error)
+m More () bool
+m InputOffset () int64
+F DefaultOptionsV1 () Options
+T Delim type
+m String () string
+T Encoder struct
+m Encode (v any) error
+m SetIndent (prefix string, indent string)
+m SetEscapeHTML (on bool)
+F FormatByteArrayAsArray (v bool) Options
+F FormatBytesWithLegacySemantics (v bool) Options
+F FormatDurationAsNano (v bool) Options
+F HTMLEscape (dst *bytes.Buffer, src []byte)
+F Indent (dst *bytes.Buffer, src []byte, prefix string, indent string) error
+T InvalidUTF8Error struct
+f S string
+m Error () string
+T InvalidUnmarshalError struct
+f Type reflect.Type
+m Error () string
+F Marshal (v any) ([]byte, error)
+F MarshalIndent (v any, prefix string, indent string) ([]byte, error)
+T Marshaler interface
+T MarshalerError struct
+f Type reflect.Type
+f Err error
+m Error () string
+m Unwrap () error
+F MatchCaseSensitiveDelimiter (v bool) Options
+F MergeWithLegacySemantics (v bool) Options
+F NewDecoder (r io.Reader) *Decoder
+F NewEncoder (w io.Writer) *Encoder
+T Number type
+m String () string
+m Float64 () (float64, error)
+m Int64 () (int64, error)
+m MarshalJSONTo (enc *jsontext.Encoder) error
+m UnmarshalJSONFrom (dec *jsontext.Decoder) error
+F OmitEmptyWithLegacySemantics (v bool) Options
+T Options interface
+F ParseBytesWithLooseRFC4648 (v bool) Options
+F ParseTimeWithLooseRFC3339 (v bool) Options
+T RawMessage type
+F ReportErrorsWithLegacySemantics (v bool) Options
+F StringifyWithLegacySemantics (v bool) Options
+T SyntaxError struct
+f Offset int64
+m Error () string
+T Token interface
+F Unmarshal (data []byte, v any) error
+F UnmarshalArrayFromAnyLength (v bool) Options
+T UnmarshalFieldError struct
+f Key string
+f Type reflect.Type
+f Field reflect.StructField
+m Error () string
+T UnmarshalTypeError struct
+f Value string
+f Type reflect.Type
+f Offset int64
+f Struct string
+f Field string
+f Err error
+m Error () string
+m Unwrap () error
+T Unmarshaler interface
+T UnsupportedTypeError struct
+f Type reflect.Type
+m Error () string
+T UnsupportedValueError struct
+f Value reflect.Value
+f Str string
+m Error () string
+F Valid (data []byte) bool
+P xml encoding/xml
+T Attr struct
+f Name Name
+f Value string
+T CharData type
+m Copy () CharData
+T Comment type
+m Copy () Comment
+F CopyToken (t Token) Token
+T Decoder struct
+f Strict bool
+f AutoClose []string
+f Entity map[string]string
+f CharsetReader func(charset string, input io.Reader) (io.Reader, error)
+f DefaultSpace string
+m Decode (v any) error
+m DecodeElement (v any, start *StartElement) error
+m Skip () error
+m Token () (Token, error)
+m RawToken () (Token, error)
+m InputOffset () int64
+m InputPos () (line int, column int)
+T Directive type
+m Copy () Directive
+T Encoder struct
+m Indent (prefix string, indent string)
+m Encode (v any) error
+m EncodeElement (v any, start StartElement) error
+m EncodeToken (t Token) error
+m Flush () error
+m Close () error
+T EndElement struct
+f Name Name
+F Escape (w io.Writer, s []byte)
+F EscapeText (w io.Writer, s []byte) error
+V HTMLAutoClose []string
+V HTMLEntity map[string]string
+C Header
+F Marshal (v any) ([]byte, error)
+F MarshalIndent (v any, prefix string, indent string) ([]byte, error)
+T Marshaler interface
+m MarshalXML (e *Encoder, start StartElement) error
+T MarshalerAttr interface
+m MarshalXMLAttr (name Name) (Attr, error)
+T Name struct
+f Space string
+f Local string
+F NewDecoder (r io.Reader) *Decoder
+F NewEncoder (w io.Writer) *Encoder
+F NewTokenDecoder (t TokenReader) *Decoder
+T ProcInst struct
+f Target string
+f Inst []byte
+m Copy () ProcInst
+T StartElement struct
+f Name Name
+f Attr []Attr
+m Copy () StartElement
+m End () EndElement
+T SyntaxError struct
+f Msg string
+f Line int
+m Error () string
+T TagPathError struct
+f Struct reflect.Type
+f Field1 string
+f Tag1 string
+f Field2 string
+f Tag2 string
+m Error () string
+T Token interface
+T TokenReader interface
+m Token () (Token, error)
+F Unmarshal (data []byte, v any) error
+T UnmarshalError type
+m Error () string
+T Unmarshaler interface
+m UnmarshalXML (d *Decoder, start StartElement) error
+T UnmarshalerAttr interface
+m UnmarshalXMLAttr (attr Attr) error
+T UnsupportedTypeError struct
+f Type reflect.Type
+m Error () string
+P errors errors
+F As (err error, target any) bool
+F AsType [E error](err error) (E, bool)
+V ErrUnsupported error
+F Is (err error, target error) bool
+F Join (errs ...error) error
+F New (text string) error
+F Unwrap (err error) error
+P flag flag
+F Arg (i int) string
+F Args () []string
+F Bool (name string, value bool, usage string) *bool
+F BoolFunc (name string, usage string, fn func(string) error)
+F BoolVar (p *bool, name string, value bool, usage string)
+V CommandLine *FlagSet
+C ContinueOnError
+F Duration (name string, value time.Duration, usage string) *time.Duration
+F DurationVar (p *time.Duration, name string, value time.Duration, usage string)
+V ErrHelp error
+T ErrorHandling type
+C ExitOnError
+T Flag struct
+f Name string
+f Usage string
+f Value Value
+f DefValue string
+T FlagSet struct
+f Usage func()
+m Output () io.Writer
+m Name () string
+m ErrorHandling () ErrorHandling
+m SetOutput (output io.Writer)
+m VisitAll (fn func(*Flag))
+m Visit (fn func(*Flag))
+m Lookup (name string) *Flag
+m Set (name string, value string) error
+m PrintDefaults ()
+m NFlag () int
+m Arg (i int) string
+m NArg () int
+m Args () []string
+m BoolVar (p *bool, name string, value bool, usage string)
+m Bool (name string, value bool, usage string) *bool
+m IntVar (p *int, name string, value int, usage string)
+m Int (name string, value int, usage string) *int
+m Int64Var (p *int64, name string, value int64, usage string)
+m Int64 (name string, value int64, usage string) *int64
+m UintVar (p *uint, name string, value uint, usage string)
+m Uint (name string, value uint, usage string) *uint
+m Uint64Var (p *uint64, name string, value uint64, usage string)
+m Uint64 (name string, value uint64, usage string) *uint64
+m StringVar (p *string, name string, value string, usage string)
+m String (name string, value string, usage string) *string
+m Float64Var (p *float64, name string, value float64, usage string)
+m Float64 (name string, value float64, usage string) *float64
+m DurationVar (p *time.Duration, name string, value time.Duration, usage string)
+m Duration (name string, value time.Duration, usage string) *time.Duration
+m TextVar (p encoding.TextUnmarshaler, name string, value encoding.TextMarshaler, usage string)
+m Func (name string, usage string, fn func(string) error)
+m BoolFunc (name string, usage string, fn func(string) error)
+m Var (value Value, name string, usage string)
+m Parse (arguments []string) error
+m Parsed () bool
+m Init (name string, errorHandling ErrorHandling)
+F Float64 (name string, value float64, usage string) *float64
+F Float64Var (p *float64, name string, value float64, usage string)
+F Func (name string, usage string, fn func(string) error)
+T Getter interface
+m Get () any
+m Set (string) error
+m String () string
+F Int (name string, value int, usage string) *int
+F Int64 (name string, value int64, usage string) *int64
+F Int64Var (p *int64, name string, value int64, usage string)
+F IntVar (p *int, name string, value int, usage string)
+F Lookup (name string) *Flag
+F NArg () int
+F NFlag () int
+F NewFlagSet (name string, errorHandling ErrorHandling) *FlagSet
+C PanicOnError
+F Parse ()
+F Parsed () bool
+F PrintDefaults ()
+F Set (name string, value string) error
+F String (name string, value string, usage string) *string
+F StringVar (p *string, name string, value string, usage string)
+F TextVar (p encoding.TextUnmarshaler, name string, value encoding.TextMarshaler, usage string)
+F Uint (name string, value uint, usage string) *uint
+F Uint64 (name string, value uint64, usage string) *uint64
+F Uint64Var (p *uint64, name string, value uint64, usage string)
+F UintVar (p *uint, name string, value uint, usage string)
+F UnquoteUsage (flag *Flag) (name string, usage string)
+V Usage func()
+T Value interface
+m Set (string) error
+m String () string
+F Var (value Value, name string, usage string)
+F Visit (fn func(*Flag))
+F VisitAll (fn func(*Flag))
+P fmt fmt
+F Append (b []byte, a ...any) []byte
+F Appendf (b []byte, format string, a ...any) []byte
+F Appendln (b []byte, a ...any) []byte
+F Errorf (format string, a ...any) (err error)
+F FormatString (state State, verb rune) string
+T Formatter interface
+m Format (f State, verb rune)
+F Fprint (w io.Writer, a ...any) (n int, err error)
+F Fprintf (w io.Writer, format string, a ...any) (n int, err error)
+F Fprintln (w io.Writer, a ...any) (n int, err error)
+F Fscan (r io.Reader, a ...any) (n int, err error)
+F Fscanf (r io.Reader, format string, a ...any) (n int, err error)
+F Fscanln (r io.Reader, a ...any) (n int, err error)
+T GoStringer interface
+m GoString () string
+F Print (a ...any) (n int, err error)
+F Printf (format string, a ...any) (n int, err error)
+F Println (a ...any) (n int, err error)
+F Scan (a ...any) (n int, err error)
+T ScanState interface
+m Read (buf []byte) (n int, err error)
+m ReadRune () (r rune, size int, err error)
+m SkipSpace ()
+m Token (skipSpace bool, f func(rune) bool) (token []byte, err error)
+m UnreadRune () error
+m Width () (wid int, ok bool)
+F Scanf (format string, a ...any) (n int, err error)
+F Scanln (a ...any) (n int, err error)
+T Scanner interface
+m Scan (state ScanState, verb rune) error
+F Sprint (a ...any) string
+F Sprintf (format string, a ...any) string
+F Sprintln (a ...any) string
+F Sscan (str string, a ...any) (n int, err error)
+F Sscanf (str string, format string, a ...any) (n int, err error)
+F Sscanln (str string, a ...any) (n int, err error)
+T State interface
+m Flag (c int) bool
+m Precision () (prec int, ok bool)
+m Width () (wid int, ok bool)
+m Write (b []byte) (n int, err error)
+T Stringer interface
+m String () string
+P hash hash
+T Cloner interface
+m BlockSize () int
+m Clone () (Cloner, error)
+m Reset ()
+m Size () int
+m Sum (b []byte) []byte
+m Write (p []byte) (n int, err error)
+T Hash interface
+m BlockSize () int
+m Reset ()
+m Size () int
+m Sum (b []byte) []byte
+m Write (p []byte) (n int, err error)
+T Hash32 interface
+m BlockSize () int
+m Reset ()
+m Size () int
+m Sum (b []byte) []byte
+m Sum32 () uint32
+m Write (p []byte) (n int, err error)
+T Hash64 interface
+m BlockSize () int
+m Reset ()
+m Size () int
+m Sum (b []byte) []byte
+m Sum64 () uint64
+m Write (p []byte) (n int, err error)
+T XOF interface
+m BlockSize () int
+m Read (p []byte) (n int, err error)
+m Reset ()
+m Write (p []byte) (n int, err error)
+P adler32 hash/adler32
+F Checksum (data []byte) uint32
+F New () hash.Hash32
+C Size
+P crc32 hash/crc32
+C Castagnoli
+F Checksum (data []byte, tab *Table) uint32
+F ChecksumIEEE (data []byte) uint32
+C IEEE
+V IEEETable *Table
+C Koopman
+F MakeTable (poly uint32) *Table
+F New (tab *Table) hash.Hash32
+F NewIEEE () hash.Hash32
+C Size
+T Table type
+F Update (crc uint32, tab *Table, p []byte) uint32
+P crc64 hash/crc64
+F Checksum (data []byte, tab *Table) uint64
+C ECMA
+C ISO
+F MakeTable (poly uint64) *Table
+F New (tab *Table) hash.Hash64
+C Size
+T Table type
+F Update (crc uint64, tab *Table, p []byte) uint64
+P fnv hash/fnv
+F New128 () hash.Hash
+F New128a () hash.Hash
+F New32 () hash.Hash32
+F New32a () hash.Hash32
+F New64 () hash.Hash64
+F New64a () hash.Hash64
+P maphash hash/maphash
+F Bytes (seed Seed, b []byte) uint64
+F Comparable [T comparable](seed Seed, v T) uint64
+T ComparableHasher struct
+m Hash (h *Hash, v T)
+m Equal (x T, y T) bool
+T Hash struct
+m WriteByte (b byte) error
+m Write (b []byte) (int, error)
+m WriteString (s string) (int, error)
+m Seed () Seed
+m SetSeed (seed Seed)
+m Reset ()
+m Sum64 () uint64
+m Sum (b []byte) []byte
+m Size () int
+m BlockSize () int
+m Clone () (hash.Cloner, error)
+T Hasher interface
+m Equal (x T, y T) bool
+m Hash (*Hash, T)
+F MakeSeed () Seed
+T Seed struct
+F String (seed Seed, s string) uint64
+F WriteComparable [T comparable](h *Hash, x T)
+P html html
+F EscapeString (s string) string
+F UnescapeString (s string) string
+P template html/template
+T CSS type
+C ErrAmbigContext
+C ErrBadHTML
+C ErrBranchEnd
+C ErrEndContext
+C ErrJSTemplate
+C ErrNoSuchTemplate
+C ErrOutputContext
+C ErrPartialCharset
+C ErrPartialEscape
+C ErrPredefinedEscaper
+C ErrRangeLoopReentry
+C ErrSlashAmbig
+T Error struct
+f ErrorCode ErrorCode
+f Node parse.Node
+f Name string
+f Line int
+f Description string
+m Error () string
+T ErrorCode type
+T FuncMap type
+T HTML type
+T HTMLAttr type
+F HTMLEscape (w io.Writer, b []byte)
+F HTMLEscapeString (s string) string
+F HTMLEscaper (args ...any) string
+F IsTrue (val any) (truth bool, ok bool)
+T JS type
+F JSEscape (w io.Writer, b []byte)
+F JSEscapeString (s string) string
+F JSEscaper (args ...any) string
+T JSStr type
+F Must (t *Template, err error) *Template
+F New (name string) *Template
+C OK
+F ParseFS (fs fs.FS, patterns ...string) (*Template, error)
+F ParseFiles (filenames ...string) (*Template, error)
+F ParseGlob (pattern string) (*Template, error)
+T Srcset type
+T Template struct
+f Tree *parse.Tree
+m Templates () []*Template
+m Option (opt ...string) *Template
+m Execute (wr io.Writer, data any) error
+m ExecuteTemplate (wr io.Writer, name string, data any) error
+m DefinedTemplates () string
+m Parse (text string) (*Template, error)
+m AddParseTree (name string, tree *parse.Tree) (*Template, error)
+m Clone () (*Template, error)
+m New (name string) *Template
+m Name () string
+m Funcs (funcMap FuncMap) *Template
+m Delims (left string, right string) *Template
+m Lookup (name string) *Template
+m ParseFiles (filenames ...string) (*Template, error)
+m ParseGlob (pattern string) (*Template, error)
+m ParseFS (fs fs.FS, patterns ...string) (*Template, error)
+T URL type
+F URLQueryEscaper (args ...any) string
+P image image
+T Alpha struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m AlphaAt (x int, y int) color.Alpha
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetAlpha (x int, y int, c color.Alpha)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T Alpha16 struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m Alpha16At (x int, y int) color.Alpha16
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetAlpha16 (x int, y int, c color.Alpha16)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+V Black *Uniform
+T CMYK struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m CMYKAt (x int, y int) color.CMYK
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetCMYK (x int, y int, c color.CMYK)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T Config struct
+f ColorModel color.Model
+f Width int
+f Height int
+F Decode (r io.Reader) (Image, string, error)
+F DecodeConfig (r io.Reader) (Config, string, error)
+V ErrFormat error
+T Gray struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m GrayAt (x int, y int) color.Gray
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetGray (x int, y int, c color.Gray)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T Gray16 struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m Gray16At (x int, y int) color.Gray16
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetGray16 (x int, y int, c color.Gray16)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T Image interface
+m At (x int, y int) color.Color
+m Bounds () Rectangle
+m ColorModel () color.Model
+T NRGBA struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m NRGBAAt (x int, y int) color.NRGBA
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetNRGBA (x int, y int, c color.NRGBA)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T NRGBA64 struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m NRGBA64At (x int, y int) color.NRGBA64
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetNRGBA64 (x int, y int, c color.NRGBA64)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T NYCbCrA struct
+f YCbCr YCbCr
+f A []uint8
+f AStride int
+m ColorModel () color.Model
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m NYCbCrAAt (x int, y int) color.NYCbCrA
+m AOffset (x int, y int) int
+m SubImage (r Rectangle) Image
+m Opaque () bool
+F NewAlpha (r Rectangle) *Alpha
+F NewAlpha16 (r Rectangle) *Alpha16
+F NewCMYK (r Rectangle) *CMYK
+F NewGray (r Rectangle) *Gray
+F NewGray16 (r Rectangle) *Gray16
+F NewNRGBA (r Rectangle) *NRGBA
+F NewNRGBA64 (r Rectangle) *NRGBA64
+F NewNYCbCrA (r Rectangle, subsampleRatio YCbCrSubsampleRatio) *NYCbCrA
+F NewPaletted (r Rectangle, p color.Palette) *Paletted
+F NewRGBA (r Rectangle) *RGBA
+F NewRGBA64 (r Rectangle) *RGBA64
+F NewUniform (c color.Color) *Uniform
+F NewYCbCr (r Rectangle, subsampleRatio YCbCrSubsampleRatio) *YCbCr
+V Opaque *Uniform
+T Paletted struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+f Palette color.Palette
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m ColorIndexAt (x int, y int) uint8
+m SetColorIndex (x int, y int, index uint8)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T PalettedImage interface
+m At (x int, y int) color.Color
+m Bounds () Rectangle
+m ColorIndexAt (x int, y int) uint8
+m ColorModel () color.Model
+T Point struct
+f X int
+f Y int
+m String () string
+m Add (q Point) Point
+m Sub (q Point) Point
+m Mul (k int) Point
+m Div (k int) Point
+m In (r Rectangle) bool
+m Mod (r Rectangle) Point
+m Eq (q Point) bool
+F Pt (X int, Y int) Point
+T RGBA struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m RGBAAt (x int, y int) color.RGBA
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SetRGBA (x int, y int, c color.RGBA)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T RGBA64 struct
+f Pix []uint8
+f Stride int
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m PixOffset (x int, y int) int
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T RGBA64Image interface
+m At (x int, y int) color.Color
+m Bounds () Rectangle
+m ColorModel () color.Model
+m RGBA64At (x int, y int) color.RGBA64
+F Rect (x0 int, y0 int, x1 int, y1 int) Rectangle
+T Rectangle struct
+f Min Point
+f Max Point
+m String () string
+m Dx () int
+m Dy () int
+m Size () Point
+m Add (p Point) Rectangle
+m Sub (p Point) Rectangle
+m Inset (n int) Rectangle
+m Intersect (s Rectangle) Rectangle
+m Union (s Rectangle) Rectangle
+m Empty () bool
+m Eq (s Rectangle) bool
+m Overlaps (s Rectangle) bool
+m In (s Rectangle) bool
+m Canon () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m Bounds () Rectangle
+m ColorModel () color.Model
+F RegisterFormat (name string, magic string, decode func(io.Reader) (Image, error), decodeConfig func(io.Reader) (Config, error))
+V Transparent *Uniform
+T Uniform struct
+f C color.Color
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+m ColorModel () color.Model
+m Convert (color.Color) color.Color
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m Opaque () bool
+V White *Uniform
+T YCbCr struct
+f Y []uint8
+f Cb []uint8
+f Cr []uint8
+f YStride int
+f CStride int
+f SubsampleRatio YCbCrSubsampleRatio
+f Rect Rectangle
+m ColorModel () color.Model
+m Bounds () Rectangle
+m At (x int, y int) color.Color
+m RGBA64At (x int, y int) color.RGBA64
+m YCbCrAt (x int, y int) color.YCbCr
+m YOffset (x int, y int) int
+m COffset (x int, y int) int
+m SubImage (r Rectangle) Image
+m Opaque () bool
+T YCbCrSubsampleRatio type
+m String () string
+C YCbCrSubsampleRatio410
+C YCbCrSubsampleRatio411
+C YCbCrSubsampleRatio420
+C YCbCrSubsampleRatio422
+C YCbCrSubsampleRatio440
+C YCbCrSubsampleRatio444
+V ZP Point
+V ZR Rectangle
+P color image/color
+T Alpha struct
+f A uint8
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+T Alpha16 struct
+f A uint16
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+V Alpha16Model Model
+V AlphaModel Model
+V Black Gray16
+T CMYK struct
+f C uint8
+f M uint8
+f Y uint8
+f K uint8
+m RGBA () (uint32, uint32, uint32, uint32)
+V CMYKModel Model
+F CMYKToRGB (c uint8, m uint8, y uint8, k uint8) (uint8, uint8, uint8)
+T Color interface
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+T Gray struct
+f Y uint8
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+T Gray16 struct
+f Y uint16
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+V Gray16Model Model
+V GrayModel Model
+T Model interface
+m Convert (c Color) Color
+F ModelFunc (f func(Color) Color) Model
+T NRGBA struct
+f R uint8
+f G uint8
+f B uint8
+f A uint8
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+T NRGBA64 struct
+f R uint16
+f G uint16
+f B uint16
+f A uint16
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+V NRGBA64Model Model
+V NRGBAModel Model
+T NYCbCrA struct
+f YCbCr YCbCr
+f A uint8
+m RGBA () (uint32, uint32, uint32, uint32)
+V NYCbCrAModel Model
+V Opaque Alpha16
+T Palette type
+m Convert (c Color) Color
+m Index (c Color) int
+T RGBA struct
+f R uint8
+f G uint8
+f B uint8
+f A uint8
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+T RGBA64 struct
+f R uint16
+f G uint16
+f B uint16
+f A uint16
+m RGBA () (r uint32, g uint32, b uint32, a uint32)
+V RGBA64Model Model
+V RGBAModel Model
+F RGBToCMYK (r uint8, g uint8, b uint8) (uint8, uint8, uint8, uint8)
+F RGBToYCbCr (r uint8, g uint8, b uint8) (uint8, uint8, uint8)
+V Transparent Alpha16
+V White Gray16
+T YCbCr struct
+f Y uint8
+f Cb uint8
+f Cr uint8
+m RGBA () (uint32, uint32, uint32, uint32)
+V YCbCrModel Model
+F YCbCrToRGB (y uint8, cb uint8, cr uint8) (uint8, uint8, uint8)
+P palette image/color/palette
+V Plan9 []color.Color
+V WebSafe []color.Color
+P draw image/draw
+F Draw (dst Image, r image.Rectangle, src image.Image, sp image.Point, op Op)
+F DrawMask (dst Image, r image.Rectangle, src image.Image, sp image.Point, mask image.Image, mp image.Point, op Op)
+T Drawer interface
+m Draw (dst Image, r image.Rectangle, src image.Image, sp image.Point)
+V FloydSteinberg Drawer
+T Image interface
+m At (x int, y int) color.Color
+m Bounds () image.Rectangle
+m ColorModel () color.Model
+m Set (x int, y int, c color.Color)
+T Op type
+m Draw (dst Image, r image.Rectangle, src image.Image, sp image.Point)
+C Over
+T Quantizer interface
+m Quantize (p color.Palette, m image.Image) color.Palette
+T RGBA64Image interface
+m At (x int, y int) color.Color
+m Bounds () image.Rectangle
+m ColorModel () color.Model
+m RGBA64At (x int, y int) color.RGBA64
+m Set (x int, y int, c color.Color)
+m SetRGBA64 (x int, y int, c color.RGBA64)
+C Src
+P gif image/gif
+F Decode (r io.Reader) (image.Image, error)
+F DecodeAll (r io.Reader) (*GIF, error)
+F DecodeConfig (r io.Reader) (image.Config, error)
+C DisposalBackground
+C DisposalNone
+C DisposalPrevious
+F Encode (w io.Writer, m image.Image, o *Options) error
+F EncodeAll (w io.Writer, g *GIF) error
+T GIF struct
+f Image []*image.Paletted
+f Delay []int
+f LoopCount int
+f Disposal []byte
+f Config image.Config
+f BackgroundIndex byte
+T Options struct
+f NumColors int
+f Quantizer draw.Quantizer
+f Drawer draw.Drawer
+P jpeg image/jpeg
+F Decode (r io.Reader) (image.Image, error)
+F DecodeConfig (r io.Reader) (image.Config, error)
+C DefaultQuality
+F Encode (w io.Writer, m image.Image, o *Options) error
+T FormatError type
+m Error () string
+T Options struct
+f Quality int
+T Reader interface
+m Read (p []byte) (n int, err error)
+m ReadByte () (byte, error)
+T UnsupportedError type
+m Error () string
+P png image/png
+C BestCompression
+C BestSpeed
+T CompressionLevel type
+F Decode (r io.Reader) (image.Image, error)
+F DecodeConfig (r io.Reader) (image.Config, error)
+C DefaultCompression
+F Encode (w io.Writer, m image.Image) error
+T Encoder struct
+f CompressionLevel CompressionLevel
+f BufferPool EncoderBufferPool
+m Encode (w io.Writer, m image.Image) error
+T EncoderBuffer struct
+T EncoderBufferPool interface
+m Get () *EncoderBuffer
+m Put (*EncoderBuffer)
+T FormatError type
+m Error () string
+C NoCompression
+T UnsupportedError type
+m Error () string
+P suffixarray index/suffixarray
+T Index struct
+m Read (r io.Reader) error
+m Write (w io.Writer) error
+m Bytes () []byte
+m Lookup (s []byte, n int) (result []int)
+m FindAllIndex (r *regexp.Regexp, n int) (result [][]int)
+F New (data []byte) *Index
+P io io
+T ByteReader interface
+m ReadByte () (byte, error)
+T ByteScanner interface
+m ReadByte () (byte, error)
+m UnreadByte () error
+T ByteWriter interface
+m WriteByte (c byte) error
+T Closer interface
+m Close () error
+F Copy (dst Writer, src Reader) (written int64, err error)
+F CopyBuffer (dst Writer, src Reader, buf []byte) (written int64, err error)
+F CopyN (dst Writer, src Reader, n int64) (written int64, err error)
+V Discard Writer
+V EOF error
+V ErrClosedPipe error
+V ErrNoProgress error
+V ErrShortBuffer error
+V ErrShortWrite error
+V ErrUnexpectedEOF error
+F LimitReader (r Reader, n int64) Reader
+T LimitedReader struct
+f R Reader
+f N int64
+m Read (p []byte) (n int, err error)
+F MultiReader (readers ...Reader) Reader
+F MultiWriter (writers ...Writer) Writer
+F NewOffsetWriter (w WriterAt, off int64) *OffsetWriter
+F NewSectionReader (r ReaderAt, off int64, n int64) *SectionReader
+F NopCloser (r Reader) ReadCloser
+T OffsetWriter struct
+m Write (p []byte) (n int, err error)
+m WriteAt (p []byte, off int64) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+F Pipe () (*PipeReader, *PipeWriter)
+T PipeReader struct
+m Read (data []byte) (n int, err error)
+m Close () error
+m CloseWithError (err error) error
+T PipeWriter struct
+m Write (data []byte) (n int, err error)
+m Close () error
+m CloseWithError (err error) error
+F ReadAll (r Reader) ([]byte, error)
+F ReadAtLeast (r Reader, buf []byte, min int) (n int, err error)
+T ReadCloser interface
+m Close () error
+m Read (p []byte) (n int, err error)
+F ReadFull (r Reader, buf []byte) (n int, err error)
+T ReadSeekCloser interface
+m Close () error
+m Read (p []byte) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+T ReadSeeker interface
+m Read (p []byte) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+T ReadWriteCloser interface
+m Close () error
+m Read (p []byte) (n int, err error)
+m Write (p []byte) (n int, err error)
+T ReadWriteSeeker interface
+m Read (p []byte) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+m Write (p []byte) (n int, err error)
+T ReadWriter interface
+m Read (p []byte) (n int, err error)
+m Write (p []byte) (n int, err error)
+T Reader interface
+m Read (p []byte) (n int, err error)
+T ReaderAt interface
+m ReadAt (p []byte, off int64) (n int, err error)
+T ReaderFrom interface
+m ReadFrom (r Reader) (n int64, err error)
+T RuneReader interface
+m ReadRune () (r rune, size int, err error)
+T RuneScanner interface
+m ReadRune () (r rune, size int, err error)
+m UnreadRune () error
+T SectionReader struct
+m Read (p []byte) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+m ReadAt (p []byte, off int64) (n int, err error)
+m Size () int64
+m Outer () (r ReaderAt, off int64, n int64)
+C SeekCurrent
+C SeekEnd
+C SeekStart
+T Seeker interface
+m Seek (offset int64, whence int) (int64, error)
+T StringWriter interface
+m WriteString (s string) (n int, err error)
+F TeeReader (r Reader, w Writer) Reader
+T WriteCloser interface
+m Close () error
+m Write (p []byte) (n int, err error)
+T WriteSeeker interface
+m Seek (offset int64, whence int) (int64, error)
+m Write (p []byte) (n int, err error)
+F WriteString (w Writer, s string) (n int, err error)
+T Writer interface
+m Write (p []byte) (n int, err error)
+T WriterAt interface
+m WriteAt (p []byte, off int64) (n int, err error)
+T WriterTo interface
+m WriteTo (w Writer) (n int64, err error)
+P fs io/fs
+T DirEntry interface
+m Info () (FileInfo, error)
+m IsDir () bool
+m Name () string
+m Type () FileMode
+V ErrClosed error
+V ErrExist error
+V ErrInvalid error
+V ErrNotExist error
+V ErrPermission error
+T FS interface
+m Open (name string) (File, error)
+T File interface
+m Close () error
+m Read ([]byte) (int, error)
+m Stat () (FileInfo, error)
+T FileInfo interface
+m IsDir () bool
+m ModTime () time.Time
+m Mode () FileMode
+m Name () string
+m Size () int64
+m Sys () any
+F FileInfoToDirEntry (info FileInfo) DirEntry
+T FileMode type
+m String () string
+m IsDir () bool
+m IsRegular () bool
+m Perm () FileMode
+m Type () FileMode
+F FormatDirEntry (dir DirEntry) string
+F FormatFileInfo (info FileInfo) string
+F Glob (fsys FS, pattern string) (matches []string, err error)
+T GlobFS interface
+m Glob (pattern string) ([]string, error)
+m Open (name string) (File, error)
+F Lstat (fsys FS, name string) (FileInfo, error)
+C ModeAppend
+C ModeCharDevice
+C ModeDevice
+C ModeDir
+C ModeExclusive
+C ModeIrregular
+C ModeNamedPipe
+C ModePerm
+C ModeSetgid
+C ModeSetuid
+C ModeSocket
+C ModeSticky
+C ModeSymlink
+C ModeTemporary
+C ModeType
+T PathError struct
+f Op string
+f Path string
+f Err error
+m Error () string
+m Unwrap () error
+m Timeout () bool
+F ReadDir (fsys FS, name string) ([]DirEntry, error)
+T ReadDirFS interface
+m Open (name string) (File, error)
+m ReadDir (name string) ([]DirEntry, error)
+T ReadDirFile interface
+m Close () error
+m Read ([]byte) (int, error)
+m ReadDir (n int) ([]DirEntry, error)
+m Stat () (FileInfo, error)
+F ReadFile (fsys FS, name string) ([]byte, error)
+T ReadFileFS interface
+m Open (name string) (File, error)
+m ReadFile (name string) ([]byte, error)
+F ReadLink (fsys FS, name string) (string, error)
+T ReadLinkFS interface
+m Lstat (name string) (FileInfo, error)
+m Open (name string) (File, error)
+m ReadLink (name string) (string, error)
+V SkipAll error
+V SkipDir error
+F Stat (fsys FS, name string) (FileInfo, error)
+T StatFS interface
+m Open (name string) (File, error)
+m Stat (name string) (FileInfo, error)
+F Sub (fsys FS, dir string) (FS, error)
+T SubFS interface
+m Open (name string) (File, error)
+m Sub (dir string) (FS, error)
+F ValidPath (name string) bool
+F WalkDir (fsys FS, root string, fn WalkDirFunc) error
+T WalkDirFunc type
+P ioutil io/ioutil
+V Discard io.Writer
+F NopCloser (r io.Reader) io.ReadCloser
+F ReadAll (r io.Reader) ([]byte, error)
+F ReadDir (dirname string) ([]fs.FileInfo, error)
+F ReadFile (filename string) ([]byte, error)
+F TempDir (dir string, pattern string) (name string, err error)
+F TempFile (dir string, pattern string) (f *os.File, err error)
+F WriteFile (filename string, data []byte, perm fs.FileMode) error
+P iter iter
+F Pull [V any](seq Seq[V]) (next func() (V, bool), stop func())
+F Pull2 [K, V any](seq Seq2[K, V]) (next func() (K, V, bool), stop func())
+T Seq type
+T Seq2 type
+P log log
+F Default () *Logger
+F Fatal (v ...any)
+F Fatalf (format string, v ...any)
+F Fatalln (v ...any)
+F Flags () int
+C LUTC
+C Ldate
+C Llongfile
+C Lmicroseconds
+C Lmsgprefix
+T Logger struct
+m SetOutput (w io.Writer)
+m Output (calldepth int, s string) error
+m Print (v ...any)
+m Printf (format string, v ...any)
+m Println (v ...any)
+m Fatal (v ...any)
+m Fatalf (format string, v ...any)
+m Fatalln (v ...any)
+m Panic (v ...any)
+m Panicf (format string, v ...any)
+m Panicln (v ...any)
+m Flags () int
+m SetFlags (flag int)
+m Prefix () string
+m SetPrefix (prefix string)
+m Writer () io.Writer
+C Lshortfile
+C LstdFlags
+C Ltime
+F New (out io.Writer, prefix string, flag int) *Logger
+F Output (calldepth int, s string) error
+F Panic (v ...any)
+F Panicf (format string, v ...any)
+F Panicln (v ...any)
+F Prefix () string
+F Print (v ...any)
+F Printf (format string, v ...any)
+F Println (v ...any)
+F SetFlags (flag int)
+F SetOutput (w io.Writer)
+F SetPrefix (prefix string)
+F Writer () io.Writer
+P slog log/slog
+F Any (key string, value any) Attr
+F AnyValue (v any) Value
+T Attr struct
+f Key string
+f Value Value
+m Equal (b Attr) bool
+m String () string
+F Bool (key string, v bool) Attr
+F BoolValue (v bool) Value
+F Debug (msg string, args ...any)
+F DebugContext (ctx context.Context, msg string, args ...any)
+F Default () *Logger
+V DiscardHandler Handler
+F Duration (key string, v time.Duration) Attr
+F DurationValue (v time.Duration) Value
+F Error (msg string, args ...any)
+F ErrorContext (ctx context.Context, msg string, args ...any)
+F Float64 (key string, v float64) Attr
+F Float64Value (v float64) Value
+F Group (key string, args ...any) Attr
+F GroupAttrs (key string, attrs ...Attr) Attr
+F GroupValue (as ...Attr) Value
+T Handler interface
+m Enabled (context.Context, Level) bool
+m Handle (context.Context, Record) error
+m WithAttrs (attrs []Attr) Handler
+m WithGroup (name string) Handler
+T HandlerOptions struct
+f AddSource bool
+f Level Leveler
+f ReplaceAttr func(groups []string, a Attr) Attr
+F Info (msg string, args ...any)
+F InfoContext (ctx context.Context, msg string, args ...any)
+F Int (key string, value int) Attr
+F Int64 (key string, value int64) Attr
+F Int64Value (v int64) Value
+F IntValue (v int) Value
+T JSONHandler struct
+m Enabled (_ context.Context, level Level) bool
+m WithAttrs (attrs []Attr) Handler
+m WithGroup (name string) Handler
+m Handle (_ context.Context, r Record) error
+T Kind type
+m String () string
+C KindAny
+C KindBool
+C KindDuration
+C KindFloat64
+C KindGroup
+C KindInt64
+C KindLogValuer
+C KindString
+C KindTime
+C KindUint64
+T Level type
+m String () string
+m MarshalJSON () ([]byte, error)
+m UnmarshalJSON (data []byte) error
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () ([]byte, error)
+m UnmarshalText (data []byte) error
+m Level () Level
+C LevelDebug
+C LevelError
+C LevelInfo
+C LevelKey
+T LevelVar struct
+m Level () Level
+m Set (l Level)
+m String () string
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () ([]byte, error)
+m UnmarshalText (data []byte) error
+C LevelWarn
+T Leveler interface
+m Level () Level
+F Log (ctx context.Context, level Level, msg string, args ...any)
+F LogAttrs (ctx context.Context, level Level, msg string, attrs ...Attr)
+T LogValuer interface
+m LogValue () Value
+T Logger struct
+m Handler () Handler
+m With (args ...any) *Logger
+m WithGroup (name string) *Logger
+m Enabled (ctx context.Context, level Level) bool
+m Log (ctx context.Context, level Level, msg string, args ...any)
+m LogAttrs (ctx context.Context, level Level, msg string, attrs ...Attr)
+m Debug (msg string, args ...any)
+m DebugContext (ctx context.Context, msg string, args ...any)
+m Info (msg string, args ...any)
+m InfoContext (ctx context.Context, msg string, args ...any)
+m Warn (msg string, args ...any)
+m WarnContext (ctx context.Context, msg string, args ...any)
+m Error (msg string, args ...any)
+m ErrorContext (ctx context.Context, msg string, args ...any)
+C MessageKey
+T MultiHandler struct
+m Enabled (ctx context.Context, l Level) bool
+m Handle (ctx context.Context, r Record) error
+m WithAttrs (attrs []Attr) Handler
+m WithGroup (name string) Handler
+F New (h Handler) *Logger
+F NewJSONHandler (w io.Writer, opts *HandlerOptions) *JSONHandler
+F NewLogLogger (h Handler, level Level) *log.Logger
+F NewMultiHandler (handlers ...Handler) *MultiHandler
+F NewRecord (t time.Time, level Level, msg string, pc uintptr) Record
+F NewTextHandler (w io.Writer, opts *HandlerOptions) *TextHandler
+T Record struct
+f Time time.Time
+f Message string
+f Level Level
+f PC uintptr
+m Clone () Record
+m NumAttrs () int
+m Attrs (f func(Attr) bool)
+m AddAttrs (attrs ...Attr)
+m Add (args ...any)
+m Source () *Source
+F SetDefault (l *Logger)
+F SetLogLoggerLevel (level Level) (oldLevel Level)
+T Source struct
+f Function string
+f File string
+f Line int
+C SourceKey
+F String (key string, value string) Attr
+F StringValue (value string) Value
+T TextHandler struct
+m Enabled (_ context.Context, level Level) bool
+m WithAttrs (attrs []Attr) Handler
+m WithGroup (name string) Handler
+m Handle (_ context.Context, r Record) error
+F Time (key string, v time.Time) Attr
+C TimeKey
+F TimeValue (v time.Time) Value
+F Uint64 (key string, v uint64) Attr
+F Uint64Value (v uint64) Value
+T Value struct
+m Kind () Kind
+m Any () any
+m String () string
+m Int64 () int64
+m Uint64 () uint64
+m Bool () bool
+m Duration () time.Duration
+m Float64 () float64
+m Time () time.Time
+m LogValuer () LogValuer
+m Group () []Attr
+m Equal (w Value) bool
+m Resolve () (rv Value)
+F Warn (msg string, args ...any)
+F WarnContext (ctx context.Context, msg string, args ...any)
+F With (args ...any) *Logger
+P maps maps
+F All [Map ~map[K]V, K comparable, V any](m Map) iter.Seq2[K, V]
+F Clone [M ~map[K]V, K comparable, V any](m M) M
+F Collect [K comparable, V any](seq iter.Seq2[K, V]) map[K]V
+F Copy [M1 ~map[K]V, M2 ~map[K]V, K comparable, V any](dst M1, src M2)
+F DeleteFunc [M ~map[K]V, K comparable, V any](m M, del func(K, V) bool)
+F Equal [M1, M2 ~map[K]V, K, V comparable](m1 M1, m2 M2) bool
+F EqualFunc [M1 ~map[K]V1, M2 ~map[K]V2, K comparable, V1, V2 any](m1 M1, m2 M2, eq func(V1, V2) bool) bool
+F Insert [Map ~map[K]V, K comparable, V any](m Map, seq iter.Seq2[K, V])
+F Keys [Map ~map[K]V, K comparable, V any](m Map) iter.Seq[K]
+F Values [Map ~map[K]V, K comparable, V any](m Map) iter.Seq[V]
+P math math
+F Abs (x float64) float64
+F Acos (x float64) float64
+F Acosh (x float64) float64
+F Asin (x float64) float64
+F Asinh (x float64) float64
+F Atan (x float64) float64
+F Atan2 (y float64, x float64) float64
+F Atanh (x float64) float64
+F Cbrt (x float64) float64
+F Ceil (x float64) float64
+F Copysign (f float64, sign float64) float64
+F Cos (x float64) float64
+F Cosh (x float64) float64
+F Dim (x float64, y float64) float64
+C E
+F Erf (x float64) float64
+F Erfc (x float64) float64
+F Erfcinv (x float64) float64
+F Erfinv (x float64) float64
+F Exp (x float64) float64
+F Exp2 (x float64) float64
+F Expm1 (x float64) float64
+F FMA (x float64, y float64, z float64) float64
+F Float32bits (f float32) uint32
+F Float32frombits (b uint32) float32
+F Float64bits (f float64) uint64
+F Float64frombits (b uint64) float64
+F Floor (x float64) float64
+F Frexp (f float64) (frac float64, exp int)
+F Gamma (x float64) float64
+F Hypot (p float64, q float64) float64
+F Ilogb (x float64) int
+F Inf (sign int) float64
+F IsInf (f float64, sign int) bool
+F IsNaN (f float64) (is bool)
+F J0 (x float64) float64
+F J1 (x float64) float64
+F Jn (n int, x float64) float64
+F Ldexp (frac float64, exp int) float64
+F Lgamma (x float64) (lgamma float64, sign int)
+C Ln10
+C Ln2
+F Log (x float64) float64
+F Log10 (x float64) float64
+C Log10E
+F Log1p (x float64) float64
+F Log2 (x float64) float64
+C Log2E
+F Logb (x float64) float64
+F Max (x float64, y float64) float64
+C MaxFloat32
+C MaxFloat64
+C MaxInt
+C MaxInt16
+C MaxInt32
+C MaxInt64
+C MaxInt8
+C MaxUint
+C MaxUint16
+C MaxUint32
+C MaxUint64
+C MaxUint8
+F Min (x float64, y float64) float64
+C MinInt
+C MinInt16
+C MinInt32
+C MinInt64
+C MinInt8
+F Mod (x float64, y float64) float64
+F Modf (f float64) (integer float64, fractional float64)
+F NaN () float64
+F Nextafter (x float64, y float64) (r float64)
+F Nextafter32 (x float32, y float32) (r float32)
+C Phi
+C Pi
+F Pow (x float64, y float64) float64
+F Pow10 (n int) float64
+F Remainder (x float64, y float64) float64
+F Round (x float64) float64
+F RoundToEven (x float64) float64
+F Signbit (x float64) bool
+F Sin (x float64) float64
+F Sincos (x float64) (sin float64, cos float64)
+F Sinh (x float64) float64
+C SmallestNonzeroFloat32
+C SmallestNonzeroFloat64
+F Sqrt (x float64) float64
+C Sqrt2
+C SqrtE
+C SqrtPhi
+C SqrtPi
+F Tan (x float64) float64
+F Tanh (x float64) float64
+F Trunc (x float64) float64
+F Y0 (x float64) float64
+F Y1 (x float64) float64
+F Yn (n int, x float64) float64
+P big math/big
+C Above
+T Accuracy type
+m String () string
+C AwayFromZero
+C Below
+C Ceil
+T ErrNaN struct
+m Error () string
+C Exact
+T Float struct
+m SetPrec (prec uint) *Float
+m SetMode (mode RoundingMode) *Float
+m Prec () uint
+m MinPrec () uint
+m Mode () RoundingMode
+m Acc () Accuracy
+m Sign () int
+m MantExp (mant *Float) (exp int)
+m SetMantExp (mant *Float, exp int) *Float
+m Signbit () bool
+m IsInf () bool
+m IsInt () bool
+m SetUint64 (x uint64) *Float
+m SetInt64 (x int64) *Float
+m SetFloat64 (x float64) *Float
+m SetInt (x *Int) *Float
+m SetRat (x *Rat) *Float
+m SetInf (signbit bool) *Float
+m Set (x *Float) *Float
+m Copy (x *Float) *Float
+m Uint64 () (uint64, Accuracy)
+m Int64 () (int64, Accuracy)
+m Float32 () (float32, Accuracy)
+m Float64 () (float64, Accuracy)
+m Int (z *Int) (*Int, Accuracy)
+m Rat (z *Rat) (*Rat, Accuracy)
+m Abs (x *Float) *Float
+m Neg (x *Float) *Float
+m Add (x *Float, y *Float) *Float
+m Sub (x *Float, y *Float) *Float
+m Mul (x *Float, y *Float) *Float
+m Quo (x *Float, y *Float) *Float
+m Cmp (y *Float) int
+m SetString (s string) (*Float, bool)
+m Parse (s string, base int) (f *Float, b int, err error)
+m Scan (s fmt.ScanState, ch rune) error
+m GobEncode () ([]byte, error)
+m GobDecode (buf []byte) error
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () (text []byte, err error)
+m UnmarshalText (text []byte) error
+m Text (format byte, prec int) string
+m String () string
+m Append (buf []byte, fmt byte, prec int) []byte
+m Format (s fmt.State, format rune)
+m Sqrt (x *Float) *Float
+C Floor
+T Int struct
+m Sign () int
+m SetInt64 (x int64) *Int
+m SetUint64 (x uint64) *Int
+m Set (x *Int) *Int
+m Bits () []Word
+m SetBits (abs []Word) *Int
+m Abs (x *Int) *Int
+m Neg (x *Int) *Int
+m Add (x *Int, y *Int) *Int
+m Sub (x *Int, y *Int) *Int
+m Mul (x *Int, y *Int) *Int
+m MulRange (a int64, b int64) *Int
+m Binomial (n int64, k int64) *Int
+m Quo (x *Int, y *Int) *Int
+m Rem (x *Int, y *Int) *Int
+m QuoRem (x *Int, y *Int, r *Int) (*Int, *Int)
+m Div (x *Int, y *Int) *Int
+m Mod (x *Int, y *Int) *Int
+m DivMod (x *Int, y *Int, m *Int) (*Int, *Int)
+m Divide (x *Int, y *Int, r *Int, mode RoundingMode) (*Int, *Int)
+m Cmp (y *Int) (r int)
+m CmpAbs (y *Int) int
+m Int64 () int64
+m Uint64 () uint64
+m IsInt64 () bool
+m IsUint64 () bool
+m Float64 () (float64, Accuracy)
+m SetString (s string, base int) (*Int, bool)
+m SetBytes (buf []byte) *Int
+m Bytes () []byte
+m FillBytes (buf []byte) []byte
+m BitLen () int
+m TrailingZeroBits () uint
+m Exp (x *Int, y *Int, m *Int) *Int
+m GCD (x *Int, y *Int, a *Int, b *Int) *Int
+m Rand (rnd *rand.Rand, n *Int) *Int
+m ModInverse (g *Int, n *Int) *Int
+m ModSqrt (x *Int, p *Int) *Int
+m Lsh (x *Int, n uint) *Int
+m Rsh (x *Int, n uint) *Int
+m Bit (i int) uint
+m SetBit (x *Int, i int, b uint) *Int
+m And (x *Int, y *Int) *Int
+m AndNot (x *Int, y *Int) *Int
+m Or (x *Int, y *Int) *Int
+m Xor (x *Int, y *Int) *Int
+m Not (x *Int) *Int
+m Sqrt (x *Int) *Int
+m Text (base int) string
+m Append (buf []byte, base int) []byte
+m String () string
+m Format (s fmt.State, ch rune)
+m Scan (s fmt.ScanState, ch rune) error
+m GobEncode () ([]byte, error)
+m GobDecode (buf []byte) error
+m AppendText (b []byte) (text []byte, err error)
+m MarshalText () (text []byte, err error)
+m UnmarshalText (text []byte) error
+m MarshalJSON () ([]byte, error)
+m UnmarshalJSON (text []byte) error
+m ProbablyPrime (n int) bool
+F Jacobi (x *Int, y *Int) int
+C MaxBase
+C MaxExp
+C MaxPrec
+C MinExp
+F NewFloat (x float64) *Float
+F NewInt (x int64) *Int
+F NewRat (a int64, b int64) *Rat
+F ParseFloat (s string, base int, prec uint, mode RoundingMode) (f *Float, b int, err error)
+T Rat struct
+m SetFloat64 (f float64) *Rat
+m Float32 () (f float32, exact bool)
+m Float64 () (f float64, exact bool)
+m SetFrac (a *Int, b *Int) *Rat
+m SetFrac64 (a int64, b int64) *Rat
+m SetInt (x *Int) *Rat
+m SetInt64 (x int64) *Rat
+m SetUint64 (x uint64) *Rat
+m Set (x *Rat) *Rat
+m Abs (x *Rat) *Rat
+m Neg (x *Rat) *Rat
+m Inv (x *Rat) *Rat
+m Sign () int
+m IsInt () bool
+m Num () *Int
+m Denom () *Int
+m Cmp (y *Rat) int
+m Add (x *Rat, y *Rat) *Rat
+m Sub (x *Rat, y *Rat) *Rat
+m Mul (x *Rat, y *Rat) *Rat
+m Quo (x *Rat, y *Rat) *Rat
+m Scan (s fmt.ScanState, ch rune) error
+m SetString (s string) (*Rat, bool)
+m String () string
+m RatString () string
+m FloatString (prec int) string
+m FloatPrec () (n int, exact bool)
+m GobEncode () ([]byte, error)
+m GobDecode (buf []byte) error
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () (text []byte, err error)
+m UnmarshalText (text []byte) error
+C Round
+T RoundingMode type
+m String () string
+C ToNearestAway
+C ToNearestEven
+C ToNegativeInf
+C ToPositiveInf
+C ToZero
+C Trunc
+T Word type
+P bits math/bits
+F Add (x uint, y uint, carry uint) (sum uint, carryOut uint)
+F Add32 (x uint32, y uint32, carry uint32) (sum uint32, carryOut uint32)
+F Add64 (x uint64, y uint64, carry uint64) (sum uint64, carryOut uint64)
+F Div (hi uint, lo uint, y uint) (quo uint, rem uint)
+F Div32 (hi uint32, lo uint32, y uint32) (quo uint32, rem uint32)
+F Div64 (hi uint64, lo uint64, y uint64) (quo uint64, rem uint64)
+F LeadingZeros (x uint) int
+F LeadingZeros16 (x uint16) int
+F LeadingZeros32 (x uint32) int
+F LeadingZeros64 (x uint64) int
+F LeadingZeros8 (x uint8) int
+F Len (x uint) int
+F Len16 (x uint16) (n int)
+F Len32 (x uint32) (n int)
+F Len64 (x uint64) (n int)
+F Len8 (x uint8) int
+F Mul (x uint, y uint) (hi uint, lo uint)
+F Mul32 (x uint32, y uint32) (hi uint32, lo uint32)
+F Mul64 (x uint64, y uint64) (hi uint64, lo uint64)
+F OnesCount (x uint) int
+F OnesCount16 (x uint16) int
+F OnesCount32 (x uint32) int
+F OnesCount64 (x uint64) int
+F OnesCount8 (x uint8) int
+F Rem (hi uint, lo uint, y uint) uint
+F Rem32 (hi uint32, lo uint32, y uint32) uint32
+F Rem64 (hi uint64, lo uint64, y uint64) uint64
+F Reverse (x uint) uint
+F Reverse16 (x uint16) uint16
+F Reverse32 (x uint32) uint32
+F Reverse64 (x uint64) uint64
+F Reverse8 (x uint8) uint8
+F ReverseBytes (x uint) uint
+F ReverseBytes16 (x uint16) uint16
+F ReverseBytes32 (x uint32) uint32
+F ReverseBytes64 (x uint64) uint64
+F RotateLeft (x uint, k int) uint
+F RotateLeft16 (x uint16, k int) uint16
+F RotateLeft32 (x uint32, k int) uint32
+F RotateLeft64 (x uint64, k int) uint64
+F RotateLeft8 (x uint8, k int) uint8
+F Sub (x uint, y uint, borrow uint) (diff uint, borrowOut uint)
+F Sub32 (x uint32, y uint32, borrow uint32) (diff uint32, borrowOut uint32)
+F Sub64 (x uint64, y uint64, borrow uint64) (diff uint64, borrowOut uint64)
+F TrailingZeros (x uint) int
+F TrailingZeros16 (x uint16) int
+F TrailingZeros32 (x uint32) int
+F TrailingZeros64 (x uint64) int
+F TrailingZeros8 (x uint8) int
+C UintSize
+P cmplx math/cmplx
+F Abs (x complex128) float64
+F Acos (x complex128) complex128
+F Acosh (x complex128) complex128
+F Asin (x complex128) complex128
+F Asinh (x complex128) complex128
+F Atan (x complex128) complex128
+F Atanh (x complex128) complex128
+F Conj (x complex128) complex128
+F Cos (x complex128) complex128
+F Cosh (x complex128) complex128
+F Cot (x complex128) complex128
+F Exp (x complex128) complex128
+F Inf () complex128
+F IsInf (x complex128) bool
+F IsNaN (x complex128) bool
+F Log (x complex128) complex128
+F Log10 (x complex128) complex128
+F NaN () complex128
+F Phase (x complex128) float64
+F Polar (x complex128) (r float64, θ float64)
+F Pow (x complex128, y complex128) complex128
+F Rect (r float64, θ float64) complex128
+F Sin (x complex128) complex128
+F Sinh (x complex128) complex128
+F Sqrt (x complex128) complex128
+F Tan (x complex128) complex128
+F Tanh (x complex128) complex128
+P rand math/rand
+F ExpFloat64 () float64
+F Float32 () float32
+F Float64 () float64
+F Int () int
+F Int31 () int32
+F Int31n (n int32) int32
+F Int63 () int64
+F Int63n (n int64) int64
+F Intn (n int) int
+F New (src Source) *Rand
+F NewSource (seed int64) Source
+F NewZipf (r *Rand, s float64, v float64, imax uint64) *Zipf
+F NormFloat64 () float64
+F Perm (n int) []int
+T Rand struct
+m ExpFloat64 () float64
+m NormFloat64 () float64
+m Seed (seed int64)
+m Int63 () int64
+m Uint32 () uint32
+m Uint64 () uint64
+m Int31 () int32
+m Int () int
+m Int63n (n int64) int64
+m Int31n (n int32) int32
+m Intn (n int) int
+m Float64 () float64
+m Float32 () float32
+m Perm (n int) []int
+m Shuffle (n int, swap func(i int, j int))
+m Read (p []byte) (n int, err error)
+F Read (p []byte) (n int, err error)
+F Seed (seed int64)
+F Shuffle (n int, swap func(i int, j int))
+T Source interface
+m Int63 () int64
+m Seed (seed int64)
+T Source64 interface
+m Int63 () int64
+m Seed (seed int64)
+m Uint64 () uint64
+F Uint32 () uint32
+F Uint64 () uint64
+T Zipf struct
+m Uint64 () uint64
+P rand math/rand/v2
+T ChaCha8 struct
+m Seed (seed [32]byte)
+m Uint64 () uint64
+m Read (p []byte) (n int, err error)
+m UnmarshalBinary (data []byte) error
+m AppendBinary (b []byte) ([]byte, error)
+m MarshalBinary () ([]byte, error)
+F ExpFloat64 () float64
+F Float32 () float32
+F Float64 () float64
+F Int () int
+F Int32 () int32
+F Int32N (n int32) int32
+F Int64 () int64
+F Int64N (n int64) int64
+F IntN (n int) int
+F N [Int intType](n Int) Int
+F New (src Source) *Rand
+F NewChaCha8 (seed [32]byte) *ChaCha8
+F NewPCG (seed1 uint64, seed2 uint64) *PCG
+F NewZipf (r *Rand, s float64, v float64, imax uint64) *Zipf
+F NormFloat64 () float64
+T PCG struct
+m Seed (seed1 uint64, seed2 uint64)
+m AppendBinary (b []byte) ([]byte, error)
+m MarshalBinary () ([]byte, error)
+m UnmarshalBinary (data []byte) error
+m Uint64 () uint64
+F Perm (n int) []int
+T Rand struct
+m ExpFloat64 () float64
+m NormFloat64 () float64
+m Int64 () int64
+m Uint32 () uint32
+m Uint64 () uint64
+m Int32 () int32
+m Int () int
+m Uint () uint
+m Int64N (n int64) int64
+m Uint64N (n uint64) uint64
+m Int32N (n int32) int32
+m Uint32N (n uint32) uint32
+m IntN (n int) int
+m UintN (n uint) uint
+m N [Int intType](n Int) Int
+m Float64 () float64
+m Float32 () float32
+m Perm (n int) []int
+m Shuffle (n int, swap func(i int, j int))
+F Shuffle (n int, swap func(i int, j int))
+T Source interface
+m Uint64 () uint64
+F Uint () uint
+F Uint32 () uint32
+F Uint32N (n uint32) uint32
+F Uint64 () uint64
+F Uint64N (n uint64) uint64
+F UintN (n uint) uint
+T Zipf struct
+m Uint64 () uint64
+P mime mime
+F AddExtensionType (ext string, typ string) error
+C BEncoding
+V ErrInvalidMediaParameter error
+F ExtensionsByType (typ string) ([]string, error)
+F FormatMediaType (t string, param map[string]string) string
+F ParseMediaType (v string) (mediatype string, params map[string]string, err error)
+C QEncoding
+F TypeByExtension (ext string) string
+T WordDecoder struct
+f CharsetReader func(charset string, input io.Reader) (io.Reader, error)
+m Decode (word string) (string, error)
+m DecodeHeader (header string) (string, error)
+T WordEncoder type
+m Encode (charset string, s string) string
+P multipart mime/multipart
+V ErrMessageTooLarge error
+T File interface
+m Close () error
+m Read (p []byte) (n int, err error)
+m ReadAt (p []byte, off int64) (n int, err error)
+m Seek (offset int64, whence int) (int64, error)
+F FileContentDisposition (fieldname string, filename string) string
+T FileHeader struct
+f Filename string
+f Header textproto.MIMEHeader
+f Size int64
+m Open () (File, error)
+T Form struct
+f Value map[string][]string
+f File map[string][]*FileHeader
+m RemoveAll () error
+F NewReader (r io.Reader, boundary string) *Reader
+F NewWriter (w io.Writer) *Writer
+T Part struct
+f Header textproto.MIMEHeader
+m FormName () string
+m FileName () string
+m Read (d []byte) (n int, err error)
+m Close () error
+T Reader struct
+m ReadForm (maxMemory int64) (*Form, error)
+m NextPart () (*Part, error)
+m NextRawPart () (*Part, error)
+T Writer struct
+m Boundary () string
+m SetBoundary (boundary string) error
+m FormDataContentType () string
+m CreatePart (header textproto.MIMEHeader) (io.Writer, error)
+m CreateFormFile (fieldname string, filename string) (io.Writer, error)
+m CreateFormField (fieldname string) (io.Writer, error)
+m WriteField (fieldname string, value string) error
+m Close () error
+P http net/http
+F AllowQuerySemicolons (h Handler) Handler
+F CanonicalHeaderKey (s string) string
+T Client struct
+f Transport RoundTripper
+f CheckRedirect func(req *Request, via []*Request) error
+f Jar CookieJar
+f Timeout time.Duration
+m Get (url string) (resp *Response, err error)
+m Do (req *Request) (*Response, error)
+m Post (url string, contentType string, body io.Reader) (resp *Response, err error)
+m PostForm (url string, data url.Values) (resp *Response, err error)
+m Head (url string) (resp *Response, err error)
+m CloseIdleConnections ()
+T ClientConn struct
+m Close () error
+m Err () error
+m RoundTrip (req *Request) (*Response, error)
+m Available () int
+m InFlight () int
+m Reserve () error
+m Release ()
+m SetStateHook (f func(*ClientConn))
+T CloseNotifier interface
+m CloseNotify () <-chan bool
+T ConnState type
+m String () string
+T Cookie struct
+f Name string
+f Value string
+f Quoted bool
+f Path string
+f Domain string
+f Expires time.Time
+f RawExpires string
+f MaxAge int
+f Secure bool
+f HttpOnly bool
+f SameSite SameSite
+f Partitioned bool
+f Raw string
+f Unparsed []string
+m String () string
+m Valid () error
+T CookieJar interface
+m Cookies (u *url.URL) []*Cookie
+m SetCookies (u *url.URL, cookies []*Cookie)
+T CrossOriginProtection struct
+m AddTrustedOrigin (origin string) error
+m AddInsecureBypassPattern (pattern string)
+m SetDenyHandler (h Handler)
+m Check (req *Request) error
+m Handler (h Handler) Handler
+V DefaultClient *Client
+C DefaultMaxHeaderBytes
+C DefaultMaxHeaderValueCount
+C DefaultMaxIdleConnsPerHost
+V DefaultServeMux *ServeMux
+V DefaultTransport RoundTripper
+F DetectContentType (data []byte) string
+T Dir type
+m Open (name string) (File, error)
+V ErrAbortHandler error
+V ErrBodyNotAllowed error
+V ErrBodyReadAfterClose error
+V ErrContentLength error
+V ErrHandlerTimeout error
+V ErrHeaderTooLong *ProtocolError
+V ErrHijacked error
+V ErrLineTooLong error
+V ErrMissingBoundary *ProtocolError
+V ErrMissingContentLength *ProtocolError
+V ErrMissingFile error
+V ErrNoCookie error
+V ErrNoLocation error
+V ErrNotMultipart *ProtocolError
+V ErrNotSupported *ProtocolError
+V ErrSchemeMismatch error
+V ErrServerClosed error
+V ErrShortBody *ProtocolError
+V ErrSkipAltProtocol error
+V ErrUnexpectedTrailer *ProtocolError
+V ErrUseLastResponse error
+V ErrWriteAfterFlush error
+F Error (w ResponseWriter, error string, code int)
+F FS (fsys fs.FS) FileSystem
+T File interface
+m Close () error
+m Read (p []byte) (n int, err error)
+m Readdir (count int) ([]fs.FileInfo, error)
+m Seek (offset int64, whence int) (int64, error)
+m Stat () (fs.FileInfo, error)
+F FileServer (root FileSystem) Handler
+F FileServerFS (root fs.FS) Handler
+T FileSystem interface
+m Open (name string) (File, error)
+T Flusher interface
+m Flush ()
+F Get (url string) (resp *Response, err error)
+T HTTP2Config struct
+f MaxConcurrentStreams int
+f StrictMaxConcurrentRequests bool
+f MaxDecoderHeaderTableSize int
+f MaxEncoderHeaderTableSize int
+f MaxReadFrameSize int
+f MaxReceiveBufferPerConnection int
+f MaxReceiveBufferPerStream int
+f SendPingTimeout time.Duration
+f PingTimeout time.Duration
+f WriteByteTimeout time.Duration
+f PermitProhibitedCipherSuites bool
+f CountError func(errType string)
+F Handle (pattern string, handler Handler)
+F HandleFunc (pattern string, handler func(ResponseWriter, *Request))
+T Handler interface
+m ServeHTTP (ResponseWriter, *Request)
+T HandlerFunc type
+m ServeHTTP (w ResponseWriter, r *Request)
+F Head (url string) (resp *Response, err error)
+T Header type
+m Add (key string, value string)
+m Set (key string, value string)
+m Get (key string) string
+m Values (key string) []string
+m Del (key string)
+m Write (w io.Writer) error
+m Clone () Header
+m WriteSubset (w io.Writer, exclude map[string]bool) error
+T Hijacker interface
+m Hijack () (net.Conn, *bufio.ReadWriter, error)
+F ListenAndServe (addr string, handler Handler) error
+F ListenAndServeTLS (addr string, certFile string, keyFile string, handler Handler) error
+V LocalAddrContextKey *contextKey
+T MaxBytesError struct
+f Limit int64
+m Error () string
+F MaxBytesHandler (h Handler, n int64) Handler
+F MaxBytesReader (w ResponseWriter, r io.ReadCloser, n int64) io.ReadCloser
+C MethodConnect
+C MethodDelete
+C MethodGet
+C MethodHead
+C MethodOptions
+C MethodPatch
+C MethodPost
+C MethodPut
+C MethodTrace
+F NewCrossOriginProtection () *CrossOriginProtection
+F NewFileTransport (fs FileSystem) RoundTripper
+F NewFileTransportFS (fsys fs.FS) RoundTripper
+F NewRequest (method string, url string, body io.Reader) (*Request, error)
+F NewRequestWithContext (ctx context.Context, method string, url string, body io.Reader) (*Request, error)
+F NewResponseController (rw ResponseWriter) *ResponseController
+F NewServeMux () *ServeMux
+V NoBody noBody
+F NotFound (w ResponseWriter, r *Request)
+F NotFoundHandler () Handler
+F ParseCookie (line string) (#rv1 []*Cookie, #rv2 error)
+F ParseHTTPVersion (vers string) (major int, minor int, ok bool)
+F ParseSetCookie (line string) (*Cookie, error)
+F ParseTime (text string) (t time.Time, err error)
+F Post (url string, contentType string, body io.Reader) (resp *Response, err error)
+F PostForm (url string, data url.Values) (resp *Response, err error)
+T ProtocolError struct
+f ErrorString string
+m Error () string
+m Is (err error) bool
+T Protocols struct
+m HTTP1 () bool
+m SetHTTP1 (ok bool)
+m HTTP2 () bool
+m SetHTTP2 (ok bool)
+m UnencryptedHTTP2 () bool
+m SetUnencryptedHTTP2 (ok bool)
+m String () string
+F ProxyFromEnvironment (req *Request) (*url.URL, error)
+F ProxyURL (fixedURL *url.URL) func(*Request) (*url.URL, error)
+T PushOptions struct
+f Method string
+f Header Header
+T Pusher interface
+m Push (target string, opts *PushOptions) error
+F ReadRequest (b *bufio.Reader) (*Request, error)
+F ReadResponse (r *bufio.Reader, req *Request) (*Response, error)
+F Redirect (w ResponseWriter, r *Request, url string, code int)
+F RedirectHandler (url string, code int) Handler
+T Request struct
+f Method string
+f URL *url.URL
+f Proto string
+f ProtoMajor int
+f ProtoMinor int
+f Header Header
+f Body io.ReadCloser
+f GetBody func() (io.ReadCloser, error)
+f ContentLength int64
+f TransferEncoding []string
+f Close bool
+f Host string
+f Form url.Values
+f PostForm url.Values
+f MultipartForm *multipart.Form
+f Trailer Header
+f RemoteAddr string
+f RequestURI string
+f TLS *tls.ConnectionState
+f Cancel <-chan struct{}
+f Response *Response
+f Pattern string
+m Context () context.Context
+m WithContext (ctx context.Context) *Request
+m Clone (ctx context.Context) *Request
+m ProtoAtLeast (major int, minor int) bool
+m UserAgent () string
+m Cookies () []*Cookie
+m CookiesNamed (name string) []*Cookie
+m Cookie (name string) (*Cookie, error)
+m AddCookie (c *Cookie)
+m Referer () string
+m MultipartReader () (*multipart.Reader, error)
+m Write (w io.Writer) error
+m WriteProxy (w io.Writer) error
+m BasicAuth () (username string, password string, ok bool)
+m SetBasicAuth (username string, password string)
+m ParseForm () error
+m ParseMultipartForm (maxMemory int64) error
+m FormValue (key string) string
+m PostFormValue (key string) string
+m FormFile (key string) (multipart.File, *multipart.FileHeader, error)
+m PathValue (name string) string
+m SetPathValue (name string, value string)
+T Response struct
+f Status string
+f StatusCode int
+f Proto string
+f ProtoMajor int
+f ProtoMinor int
+f Header Header
+f Body io.ReadCloser
+f ContentLength int64
+f TransferEncoding []string
+f Close bool
+f Uncompressed bool
+f Trailer Header
+f Request *Request
+f TLS *tls.ConnectionState
+m Cookies () []*Cookie
+m Location () (*url.URL, error)
+m ProtoAtLeast (major int, minor int) bool
+m Write (w io.Writer) error
+T ResponseController struct
+m Flush () error
+m Hijack () (net.Conn, *bufio.ReadWriter, error)
+m SetReadDeadline (deadline time.Time) error
+m SetWriteDeadline (deadline time.Time) error
+m EnableFullDuplex () error
+T ResponseWriter interface
+m Header () Header
+m Write ([]byte) (int, error)
+m WriteHeader (statusCode int)
+T RoundTripper interface
+m RoundTrip (*Request) (*Response, error)
+T SameSite type
+C SameSiteDefaultMode
+C SameSiteLaxMode
+C SameSiteNoneMode
+C SameSiteStrictMode
+F Serve (l net.Listener, handler Handler) error
+F ServeContent (w ResponseWriter, req *Request, name string, modtime time.Time, content io.ReadSeeker)
+F ServeFile (w ResponseWriter, r *Request, name string)
+F ServeFileFS (w ResponseWriter, r *Request, fsys fs.FS, name string)
+T ServeMux struct
+m Handler (r *Request) (h Handler, pattern string)
+m ServeHTTP (w ResponseWriter, r *Request)
+m Handle (pattern string, handler Handler)
+m HandleFunc (pattern string, handler func(ResponseWriter, *Request))
+F ServeTLS (l net.Listener, handler Handler, certFile string, keyFile string) error
+T Server struct
+f Addr string
+f Handler Handler
+f DisableGeneralOptionsHandler bool
+f TLSConfig *tls.Config
+f ReadTimeout time.Duration
+f ReadHeaderTimeout time.Duration
+f WriteTimeout time.Duration
+f IdleTimeout time.Duration
+f MaxHeaderBytes int
+f MaxHeaderValueCount int
+f TLSNextProto map[string]func(*Server, *tls.Conn, Handler)
+f ConnState func(net.Conn, ConnState)
+f ErrorLog *log.Logger
+f BaseContext func(net.Listener) context.Context
+f ConnContext func(ctx context.Context, c net.Conn) context.Context
+f HTTP2 *HTTP2Config
+f Protocols *Protocols
+f DisableClientPriority bool
+m Close () error
+m Shutdown (ctx context.Context) error
+m RegisterOnShutdown (f func())
+m ListenAndServe () error
+m Serve (l net.Listener) error
+m ServeTLS (l net.Listener, certFile string, keyFile string) error
+m SetKeepAlivesEnabled (v bool)
+m ListenAndServeTLS (certFile string, keyFile string) error
+V ServerContextKey *contextKey
+F SetCookie (w ResponseWriter, cookie *Cookie)
+C StateActive
+C StateClosed
+C StateHijacked
+C StateIdle
+C StateNew
+C StatusAccepted
+C StatusAlreadyReported
+C StatusBadGateway
+C StatusBadRequest
+C StatusConflict
+C StatusContinue
+C StatusCreated
+C StatusEarlyHints
+C StatusExpectationFailed
+C StatusFailedDependency
+C StatusForbidden
+C StatusFound
+C StatusGatewayTimeout
+C StatusGone
+C StatusHTTPVersionNotSupported
+C StatusIMUsed
+C StatusInsufficientStorage
+C StatusInternalServerError
+C StatusLengthRequired
+C StatusLocked
+C StatusLoopDetected
+C StatusMethodNotAllowed
+C StatusMisdirectedRequest
+C StatusMovedPermanently
+C StatusMultiStatus
+C StatusMultipleChoices
+C StatusNetworkAuthenticationRequired
+C StatusNoContent
+C StatusNonAuthoritativeInfo
+C StatusNotAcceptable
+C StatusNotExtended
+C StatusNotFound
+C StatusNotImplemented
+C StatusNotModified
+C StatusOK
+C StatusPartialContent
+C StatusPaymentRequired
+C StatusPermanentRedirect
+C StatusPreconditionFailed
+C StatusPreconditionRequired
+C StatusProcessing
+C StatusProxyAuthRequired
+C StatusRequestEntityTooLarge
+C StatusRequestHeaderFieldsTooLarge
+C StatusRequestTimeout
+C StatusRequestURITooLong
+C StatusRequestedRangeNotSatisfiable
+C StatusResetContent
+C StatusSeeOther
+C StatusServiceUnavailable
+C StatusSwitchingProtocols
+C StatusTeapot
+C StatusTemporaryRedirect
+F StatusText (code int) string
+C StatusTooEarly
+C StatusTooManyRequests
+C StatusUnauthorized
+C StatusUnavailableForLegalReasons
+C StatusUnprocessableEntity
+C StatusUnsupportedMediaType
+C StatusUpgradeRequired
+C StatusUseProxy
+C StatusVariantAlsoNegotiates
+F StripPrefix (prefix string, h Handler) Handler
+C TimeFormat
+F TimeoutHandler (h Handler, dt time.Duration, msg string) Handler
+C TrailerPrefix
+T Transport struct
+f Proxy func(*Request) (*url.URL, error)
+f OnProxyConnectResponse func(ctx context.Context, proxyURL *url.URL, connectReq *Request, connectRes *Response) error
+f DialContext func(ctx context.Context, network string, addr string) (net.Conn, error)
+f Dial func(network string, addr string) (net.Conn, error)
+f DialTLSContext func(ctx context.Context, network string, addr string) (net.Conn, error)
+f DialTLS func(network string, addr string) (net.Conn, error)
+f TLSClientConfig *tls.Config
+f TLSHandshakeTimeout time.Duration
+f DisableKeepAlives bool
+f DisableCompression bool
+f MaxIdleConns int
+f MaxIdleConnsPerHost int
+f MaxConnsPerHost int
+f IdleConnTimeout time.Duration
+f ResponseHeaderTimeout time.Duration
+f ExpectContinueTimeout time.Duration
+f TLSNextProto map[string]func(authority string, c *tls.Conn) RoundTripper
+f ProxyConnectHeader Header
+f GetProxyConnectHeader func(ctx context.Context, proxyURL *url.URL, target string) (Header, error)
+f MaxResponseHeaderBytes int64
+f WriteBufferSize int
+f ReadBufferSize int
+f ForceAttemptHTTP2 bool
+f HTTP2 *HTTP2Config
+f Protocols *Protocols
+m NewClientConn (ctx context.Context, scheme string, address string) (*ClientConn, error)
+m RoundTrip (req *Request) (*Response, error)
+m Clone () *Transport
+m RegisterProtocol (scheme string, rt RoundTripper)
+m CloseIdleConnections ()
+m CancelRequest (req *Request)
+P httptest net/http/httptest
+C DefaultRemoteAddr
+F NewRecorder () *ResponseRecorder
+F NewRequest (method string, target string, body io.Reader) *http.Request
+F NewRequestWithContext (ctx context.Context, method string, target string, body io.Reader) *http.Request
+F NewServer (handler http.Handler) *Server
+F NewTLSServer (handler http.Handler) *Server
+F NewTestServer (t testing.TB, handler http.Handler) *Server
+F NewUnstartedServer (handler http.Handler) *Server
+T ResponseRecorder struct
+f Code int
+f HeaderMap http.Header
+f Body *bytes.Buffer
+f Flushed bool
+m Header () http.Header
+m Write (buf []byte) (int, error)
+m WriteString (str string) (int, error)
+m WriteHeader (code int)
+m Flush ()
+m Result () *http.Response
+T Server struct
+f URL string
+f Listener net.Listener
+f EnableHTTP2 bool
+f TLS *tls.Config
+f Config *http.Server
+m Start ()
+m StartTLS ()
+m Close ()
+m CloseClientConnections ()
+m Certificate () *x509.Certificate
+m Client () *http.Client
+P mail net/mail
+T Address struct
+f Name string
+f Address string
+m String () string
+T AddressParser struct
+f WordDecoder *mime.WordDecoder
+m Parse (address string) (*Address, error)
+m ParseList (list string) ([]*Address, error)
+V ErrHeaderNotPresent error
+T Header type
+m Get (key string) string
+m Date () (time.Time, error)
+m AddressList (key string) ([]*Address, error)
+T Message struct
+f Header Header
+f Body io.Reader
+F ParseAddress (address string) (*Address, error)
+F ParseAddressList (list string) ([]*Address, error)
+F ParseDate (date string) (time.Time, error)
+F ReadMessage (r io.Reader) (msg *Message, err error)
+P url net/url
+T Error struct
+f Op string
+f URL string
+f Err error
+m Unwrap () error
+m Error () string
+m Timeout () bool
+m Temporary () bool
+T EscapeError type
+m Error () string
+T InvalidHostError type
+m Error () string
+F JoinPath (base string, elem ...string) (result string, err error)
+F Parse (rawURL string) (*URL, error)
+F ParseQuery (query string) (Values, error)
+F ParseRequestURI (rawURL string) (*URL, error)
+F PathEscape (s string) string
+F PathUnescape (s string) (string, error)
+F QueryEscape (s string) string
+F QueryUnescape (s string) (string, error)
+T URL struct
+f Scheme string
+f Opaque string
+f User *Userinfo
+f Host string
+f Path string
+f Fragment string
+f RawQuery string
+f RawPath string
+f RawFragment string
+f ForceQuery bool
+f OmitHost bool
+m EscapedPath () string
+m EscapedFragment () string
+m String () string
+m Redacted () string
+m IsAbs () bool
+m Parse (ref string) (*URL, error)
+m ResolveReference (ref *URL) *URL
+m Query () Values
+m RequestURI () string
+m Hostname () string
+m Port () string
+m MarshalBinary () (text []byte, err error)
+m AppendBinary (b []byte) ([]byte, error)
+m UnmarshalBinary (text []byte) error
+m JoinPath (elem ...string) *URL
+m Clone () *URL
+F User (username string) *Userinfo
+F UserPassword (username string, password string) *Userinfo
+T Userinfo struct
+m Username () string
+m Password () (string, bool)
+m String () string
+T Values type
+m Get (key string) string
+m Set (key string, value string)
+m Add (key string, value string)
+m Del (key string)
+m Has (key string) bool
+m Clone () Values
+m Encode () string
+P os os
+V Args []string
+F Chdir (dir string) error
+F Chmod (name string, mode FileMode) error
+F Chown (name string, uid int, gid int) error
+F Chtimes (name string, atime time.Time, mtime time.Time) error
+F Clearenv ()
+F CopyFS (dir string, fsys fs.FS) error
+F Create (name string) (*File, error)
+F CreateTemp (dir string, pattern string) (*File, error)
+C DevNull
+T DirEntry interface
+F DirFS (dir string) fs.FS
+F Environ () []string
+V ErrClosed error
+V ErrDeadlineExceeded error
+V ErrExist error
+V ErrInvalid error
+V ErrNoDeadline error
+V ErrNoHandle error
+V ErrNotExist error
+V ErrPermission error
+V ErrProcessDone error
+F Executable () (string, error)
+F Exit (code int)
+F Expand (s string, mapping func(string) string) string
+F ExpandEnv (s string) string
+T File struct
+m Readdir (n int) ([]FileInfo, error)
+m Readdirnames (n int) (names []string, err error)
+m ReadDir (n int) ([]DirEntry, error)
+m Name () string
+m Read (b []byte) (n int, err error)
+m ReadAt (b []byte, off int64) (n int, err error)
+m ReadFrom (r io.Reader) (n int64, err error)
+m Write (b []byte) (n int, err error)
+m WriteAt (b []byte, off int64) (n int, err error)
+m WriteTo (w io.Writer) (n int64, err error)
+m Seek (offset int64, whence int) (ret int64, err error)
+m WriteString (s string) (n int, err error)
+m Chmod (mode FileMode) error
+m SetDeadline (t time.Time) error
+m SetReadDeadline (t time.Time) error
+m SetWriteDeadline (t time.Time) error
+m SyscallConn () (syscall.RawConn, error)
+m Fd () uintptr
+m Close () error
+m Chown (uid int, gid int) error
+m Truncate (size int64) error
+m Sync () error
+m Chdir () error
+m Stat () (FileInfo, error)
+T FileInfo interface
+T FileMode type
+F FindProcess (pid int) (*Process, error)
+F Getegid () int
+F Getenv (key string) string
+F Geteuid () int
+F Getgid () int
+F Getgroups () ([]int, error)
+F Getpagesize () int
+F Getpid () int
+F Getppid () int
+F Getuid () int
+F Getwd () (dir string, err error)
+F Hostname () (name string, err error)
+V Interrupt Signal
+F IsExist (err error) bool
+F IsNotExist (err error) bool
+F IsPathSeparator (c uint8) bool
+F IsPermission (err error) bool
+F IsTimeout (err error) bool
+V Kill Signal
+F Lchown (name string, uid int, gid int) error
+F Link (oldname string, newname string) error
+T LinkError struct
+f Op string
+f Old string
+f New string
+f Err error
+m Error () string
+m Unwrap () error
+F LookupEnv (key string) (string, bool)
+F Lstat (name string) (FileInfo, error)
+F Mkdir (name string, perm FileMode) error
+F MkdirAll (path string, perm FileMode) error
+F MkdirTemp (dir string, pattern string) (string, error)
+C ModeAppend
+C ModeCharDevice
+C ModeDevice
+C ModeDir
+C ModeExclusive
+C ModeIrregular
+C ModeNamedPipe
+C ModePerm
+C ModeSetgid
+C ModeSetuid
+C ModeSocket
+C ModeSticky
+C ModeSymlink
+C ModeTemporary
+C ModeType
+F NewFile (fd uintptr, name string) *File
+F NewSyscallError (syscall string, err error) error
+C O_APPEND
+C O_CREATE
+C O_EXCL
+C O_RDONLY
+C O_RDWR
+C O_SYNC
+C O_TRUNC
+C O_WRONLY
+F Open (name string) (*File, error)
+F OpenFile (name string, flag int, perm FileMode) (*File, error)
+F OpenInRoot (dir string, name string) (*File, error)
+F OpenRoot (name string) (*Root, error)
+T PathError struct
+C PathListSeparator
+C PathSeparator
+F Pipe () (r *File, w *File, err error)
+T ProcAttr struct
+f Dir string
+f Env []string
+f Files []*File
+f Sys *syscall.SysProcAttr
+T Process struct
+f Pid int
+m Release () error
+m Kill () error
+m Wait () (*ProcessState, error)
+m Signal (sig Signal) error
+m WithHandle (f func(handle uintptr)) error
+T ProcessState struct
+m UserTime () time.Duration
+m SystemTime () time.Duration
+m Exited () bool
+m Success () bool
+m Sys () any
+m SysUsage () any
+m Pid () int
+m String () string
+m ExitCode () int
+F ReadDir (name string) ([]DirEntry, error)
+F ReadFile (name string) ([]byte, error)
+F Readlink (name string) (string, error)
+F Remove (name string) error
+F RemoveAll (path string) error
+F Rename (oldpath string, newpath string) error
+T Root struct
+m Name () string
+m Close () error
+m Open (name string) (*File, error)
+m Create (name string) (*File, error)
+m OpenFile (name string, flag int, perm FileMode) (*File, error)
+m OpenRoot (name string) (*Root, error)
+m Chmod (name string, mode FileMode) error
+m Mkdir (name string, perm FileMode) error
+m MkdirAll (name string, perm FileMode) error
+m Chown (name string, uid int, gid int) error
+m Lchown (name string, uid int, gid int) error
+m Chtimes (name string, atime time.Time, mtime time.Time) error
+m Remove (name string) error
+m RemoveAll (name string) error
+m Stat (name string) (FileInfo, error)
+m Lstat (name string) (FileInfo, error)
+m Readlink (name string) (string, error)
+m Rename (oldname string, newname string) error
+m Link (oldname string, newname string) error
+m Symlink (oldname string, newname string) error
+m ReadFile (name string) ([]byte, error)
+m WriteFile (name string, data []byte, perm FileMode) error
+m FS () fs.FS
+C SEEK_CUR
+C SEEK_END
+C SEEK_SET
+F SameFile (fi1 FileInfo, fi2 FileInfo) bool
+F Setenv (key string, value string) error
+T Signal interface
+m Signal ()
+m String () string
+F StartProcess (name string, argv []string, attr *ProcAttr) (*Process, error)
+F Stat (name string) (FileInfo, error)
+V Stderr *File
+V Stdin *File
+V Stdout *File
+F Symlink (oldname string, newname string) error
+T SyscallError struct
+f Syscall string
+f Err error
+m Error () string
+m Unwrap () error
+m Timeout () bool
+F TempDir () string
+F Truncate (name string, size int64) error
+F Unsetenv (key string) error
+F UserCacheDir () (string, error)
+F UserConfigDir () (string, error)
+F UserHomeDir () (string, error)
+F WriteFile (name string, data []byte, perm FileMode) error
+P signal os/signal
+F Ignore (sig ...os.Signal)
+F Ignored (sig os.Signal) bool
+F Notify (c chan<- os.Signal, sig ...os.Signal)
+F NotifyContext (parent context.Context, signals ...os.Signal) (ctx context.Context, stop context.CancelFunc)
+F Reset (sig ...os.Signal)
+F Stop (c chan<- os.Signal)
+P path path
+F Base (path string) string
+F Clean (path string) string
+F Dir (path string) string
+V ErrBadPattern error
+F Ext (path string) string
+F IsAbs (path string) bool
+F Join (elem ...string) string
+F Match (pattern string, name string) (matched bool, err error)
+F Split (path string) (dir string, file string)
+P filepath path/filepath
+F Abs (path string) (string, error)
+F Base (path string) string
+F Clean (path string) string
+F Dir (path string) string
+V ErrBadPattern error
+F EvalSymlinks (path string) (string, error)
+F Ext (path string) string
+F FromSlash (path string) string
+F Glob (pattern string) (matches []string, err error)
+F HasPrefix (p string, prefix string) bool
+F IsAbs (path string) bool
+F IsLocal (path string) bool
+F Join (elem ...string) string
+C ListSeparator
+F Localize (path string) (string, error)
+F Match (pattern string, name string) (matched bool, err error)
+F Rel (basePath string, targPath string) (string, error)
+C Separator
+V SkipAll error
+V SkipDir error
+F Split (path string) (dir string, file string)
+F SplitList (path string) []string
+F ToSlash (path string) string
+F VolumeName (path string) string
+F Walk (root string, fn WalkFunc) error
+F WalkDir (root string, fn fs.WalkDirFunc) error
+T WalkFunc type
+P reflect reflect
+F Append (s Value, x ...Value) Value
+F AppendSlice (s Value, t Value) Value
+C Array
+F ArrayOf (length int, elem Type) Type
+C Bool
+C BothDir
+C Chan
+T ChanDir type
+m String () string
+F ChanOf (dir ChanDir, t Type) Type
+C Complex128
+C Complex64
+F Copy (dst Value, src Value) int
+F DeepEqual (x any, y any) bool
+C Float32
+C Float64
+C Func
+F FuncOf (in []Type, out []Type, variadic bool) Type
+F Indirect (v Value) Value
+C Int
+C Int16
+C Int32
+C Int64
+C Int8
+C Interface
+C Invalid
+T Kind type
+m String () string
+F MakeChan (typ Type, buffer int) Value
+F MakeFunc (typ Type, fn func(args []Value) (results []Value)) Value
+F MakeMap (typ Type) Value
+F MakeMapWithSize (typ Type, n int) Value
+F MakeSlice (typ Type, len int, cap int) Value
+C Map
+T MapIter struct
+m Key () Value
+m Value () Value
+m Next () bool
+m Reset (v Value)
+F MapOf (key Type, elem Type) Type
+T Method struct
+f Name string
+f PkgPath string
+f Type Type
+f Func Value
+f Index int
+m IsExported () bool
+F New (typ Type) Value
+F NewAt (typ Type, p unsafe.Pointer) Value
+C Pointer
+F PointerTo (t Type) Type
+C Ptr
+F PtrTo (t Type) Type
+C RecvDir
+F Select (cases []SelectCase) (chosen int, recv Value, recvOK bool)
+T SelectCase struct
+f Dir SelectDir
+f Chan Value
+f Send Value
+C SelectDefault
+T SelectDir type
+C SelectRecv
+C SelectSend
+C SendDir
+C Slice
+F SliceAt (typ Type, p unsafe.Pointer, n int) Value
+T SliceHeader struct
+f Data uintptr
+f Len int
+f Cap int
+F SliceOf (t Type) Type
+C String
+T StringHeader struct
+f Data uintptr
+f Len int
+C Struct
+T StructField struct
+f Name string
+f PkgPath string
+f Type Type
+f Tag StructTag
+f Offset uintptr
+f Index []int
+f Anonymous bool
+m IsExported () bool
+F StructOf (fields []StructField) Type
+T StructTag type
+m Get (key string) string
+m Lookup (key string) (value string, ok bool)
+F Swapper (slice any) func(i int, j int)
+T Type interface
+m Align () int
+m AssignableTo (u Type) bool
+m Bits () int
+m CanSeq () bool
+m CanSeq2 () bool
+m ChanDir () ChanDir
+m Comparable () bool
+m ConvertibleTo (u Type) bool
+m Elem () Type
+m Field (i int) StructField
+m FieldAlign () int
+m FieldByIndex (index []int) StructField
+m FieldByName (name string) (StructField, bool)
+m FieldByNameFunc (match func(string) bool) (StructField, bool)
+m Fields () iter.Seq[StructField]
+m Implements (u Type) bool
+m In (i int) Type
+m Ins () iter.Seq[Type]
+m IsVariadic () bool
+m Key () Type
+m Kind () Kind
+m Len () int
+m Method (int) Method
+m MethodByName (string) (Method, bool)
+m Methods () iter.Seq[Method]
+m Name () string
+m NumField () int
+m NumIn () int
+m NumMethod () int
+m NumOut () int
+m Out (i int) Type
+m Outs () iter.Seq[Type]
+m OverflowComplex (x complex128) bool
+m OverflowFloat (x float64) bool
+m OverflowInt (x int64) bool
+m OverflowUint (x uint64) bool
+m PkgPath () string
+m Size () uintptr
+m String () string
+F TypeAssert [T any](v Value) (T, bool)
+F TypeFor [T any]() Type
+F TypeOf (i any) Type
+C Uint
+C Uint16
+C Uint32
+C Uint64
+C Uint8
+C Uintptr
+C UnsafePointer
+T Value struct
+m Seq () iter.Seq[Value]
+m Seq2 () iter.Seq2[Value, Value]
+m MapIndex (key Value) Value
+m MapKeys () []Value
+m SetIterKey (iter *MapIter)
+m SetIterValue (iter *MapIter)
+m MapRange () *MapIter
+m SetMapIndex (key Value, elem Value)
+m Addr () Value
+m Bool () bool
+m Bytes () []byte
+m CanAddr () bool
+m CanSet () bool
+m Call (in []Value) []Value
+m CallSlice (in []Value) []Value
+m Cap () int
+m Close ()
+m CanComplex () bool
+m Complex () complex128
+m Elem () Value
+m Field (i int) Value
+m FieldByIndex (index []int) Value
+m FieldByIndexErr (index []int) (Value, error)
+m FieldByName (name string) Value
+m FieldByNameFunc (match func(string) bool) Value
+m CanFloat () bool
+m Float () float64
+m Index (i int) Value
+m CanInt () bool
+m Int () int64
+m CanInterface () bool
+m Interface () (i any)
+m InterfaceData () [2]uintptr
+m IsNil () bool
+m IsValid () bool
+m IsZero () bool
+m SetZero ()
+m Kind () Kind
+m Len () int
+m Method (i int) Value
+m NumMethod () int
+m MethodByName (name string) Value
+m NumField () int
+m OverflowComplex (x complex128) bool
+m OverflowFloat (x float64) bool
+m OverflowInt (x int64) bool
+m OverflowUint (x uint64) bool
+m Pointer () uintptr
+m Recv () (x Value, ok bool)
+m Send (x Value)
+m Set (x Value)
+m SetBool (x bool)
+m SetBytes (x []byte)
+m SetComplex (x complex128)
+m SetFloat (x float64)
+m SetInt (x int64)
+m SetLen (n int)
+m SetCap (n int)
+m SetUint (x uint64)
+m SetPointer (x unsafe.Pointer)
+m SetString (x string)
+m Slice (i int, j int) Value
+m Slice3 (i int, j int, k int) Value
+m String () string
+m TryRecv () (x Value, ok bool)
+m TrySend (x Value) bool
+m Type () Type
+m CanUint () bool
+m Uint () uint64
+m UnsafeAddr () uintptr
+m UnsafePointer () unsafe.Pointer
+m Fields () iter.Seq2[StructField, Value]
+m Methods () iter.Seq2[Method, Value]
+m Grow (n int)
+m Clear ()
+m Convert (t Type) Value
+m CanConvert (t Type) bool
+m Comparable () (#rv1 bool)
+m Equal (u Value) bool
+T ValueError struct
+f Method string
+f Kind Kind
+m Error () string
+F ValueOf (i any) Value
+F VisibleFields (t Type) []StructField
+F Zero (typ Type) Value
+P regexp regexp
+F Compile (expr string) (*Regexp, error)
+F CompilePOSIX (expr string) (*Regexp, error)
+F Match (pattern string, b []byte) (matched bool, err error)
+F MatchReader (pattern string, r io.RuneReader) (matched bool, err error)
+F MatchString (pattern string, s string) (matched bool, err error)
+F MustCompile (str string) *Regexp
+F MustCompilePOSIX (str string) *Regexp
+F QuoteMeta (s string) string
+T Regexp struct
+m String () string
+m Copy () *Regexp
+m Longest ()
+m NumSubexp () int
+m SubexpNames () []string
+m SubexpIndex (name string) int
+m LiteralPrefix () (prefix string, complete bool)
+m MatchReader (r io.RuneReader) bool
+m MatchString (s string) bool
+m Match (b []byte) bool
+m ReplaceAllString (src string, repl string) string
+m ReplaceAllLiteralString (src string, repl string) string
+m ReplaceAllStringFunc (src string, repl func(string) string) string
+m ReplaceAll (src []byte, repl []byte) []byte
+m ReplaceAllLiteral (src []byte, repl []byte) []byte
+m ReplaceAllFunc (src []byte, repl func([]byte) []byte) []byte
+m Find (b []byte) []byte
+m FindString (s string) string
+m FindIndex (b []byte) (m []int)
+m FindStringIndex (s string) (m []int)
+m FindReaderIndex (r io.RuneReader) (m []int)
+m FindSubmatch (b []byte) [][]byte
+m FindStringSubmatch (s string) []string
+m FindSubmatchIndex (b []byte) []int
+m FindStringSubmatchIndex (s string) []int
+m FindReaderSubmatchIndex (r io.RuneReader) []int
+m FindAll (b []byte, n int) [][]byte
+m FindAllString (s string, n int) []string
+m FindAllIndex (b []byte, n int) [][]int
+m FindAllStringIndex (s string, n int) [][]int
+m FindAllSubmatch (b []byte, n int) [][][]byte
+m FindAllStringSubmatch (s string, n int) [][]string
+m FindAllSubmatchIndex (b []byte, n int) [][]int
+m FindAllStringSubmatchIndex (s string, n int) [][]int
+m Expand (dst []byte, template []byte, src []byte, match []int) []byte
+m ExpandString (dst []byte, template string, src string, match []int) []byte
+m Split (s string, n int) []string
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () ([]byte, error)
+m UnmarshalText (text []byte) error
+P syntax regexp/syntax
+C ClassNL
+F Compile (re *Regexp) (*Prog, error)
+C DotNL
+C EmptyBeginLine
+C EmptyBeginText
+C EmptyEndLine
+C EmptyEndText
+C EmptyNoWordBoundary
+T EmptyOp type
+F EmptyOpContext (r1 rune, r2 rune) EmptyOp
+C EmptyWordBoundary
+C ErrInternalError
+C ErrInvalidCharClass
+C ErrInvalidCharRange
+C ErrInvalidEscape
+C ErrInvalidNamedCapture
+C ErrInvalidPerlOp
+C ErrInvalidRepeatOp
+C ErrInvalidRepeatSize
+C ErrInvalidUTF8
+C ErrLarge
+C ErrMissingBracket
+C ErrMissingParen
+C ErrMissingRepeatArgument
+C ErrNestingDepth
+C ErrTrailingBackslash
+C ErrUnexpectedParen
+T Error struct
+f Code ErrorCode
+f Expr string
+m Error () string
+T ErrorCode type
+m String () string
+T Flags type
+C FoldCase
+T Inst struct
+f Op InstOp
+f Out uint32
+f Arg uint32
+f Rune []rune
+m MatchRune (r rune) bool
+m MatchRunePos (r rune) int
+m MatchEmptyWidth (before rune, after rune) bool
+m String () string
+C InstAlt
+C InstAltMatch
+C InstCapture
+C InstEmptyWidth
+C InstFail
+C InstMatch
+C InstNop
+T InstOp type
+m String () string
+C InstRune
+C InstRune1
+C InstRuneAny
+C InstRuneAnyNotNL
+F IsWordChar (r rune) bool
+C Literal
+C MatchNL
+C NonGreedy
+C OneLine
+T Op type
+m String () string
+C OpAlternate
+C OpAnyChar
+C OpAnyCharNotNL
+C OpBeginLine
+C OpBeginText
+C OpCapture
+C OpCharClass
+C OpConcat
+C OpEmptyMatch
+C OpEndLine
+C OpEndText
+C OpLiteral
+C OpNoMatch
+C OpNoWordBoundary
+C OpPlus
+C OpQuest
+C OpRepeat
+C OpStar
+C OpWordBoundary
+C POSIX
+F Parse (s string, flags Flags) (*Regexp, error)
+C Perl
+C PerlX
+T Prog struct
+f Inst []Inst
+f Start int
+f NumCap int
+m String () string
+m Prefix () (prefix string, complete bool)
+m StartCond () EmptyOp
+T Regexp struct
+f Op Op
+f Flags Flags
+f Sub []*Regexp
+f Sub0 [1]*Regexp
+f Rune []rune
+f Rune0 [2]rune
+f Min int
+f Max int
+f Cap int
+f Name string
+m Equal (y *Regexp) bool
+m String () string
+m MaxCap () int
+m CapNames () []string
+m Simplify () *Regexp
+C Simple
+C UnicodeGroups
+C WasDollar
+P runtime runtime
+F AddCleanup [T, S any](ptr *T, cleanup func(S), arg S) Cleanup
+F BlockProfile (p []BlockProfileRecord) (n int, ok bool)
+T BlockProfileRecord struct
+f Count int64
+f Cycles int64
+f StackRecord StackRecord
+F Breakpoint ()
+F CPUProfile () []byte
+F Caller (skip int) (pc uintptr, file string, line int, ok bool)
+F Callers (skip int, pc []uintptr) int
+F CallersFrames (callers []uintptr) *Frames
+T Cleanup struct
+m Stop ()
+C Compiler
+T Error interface
+m Error () string
+m RuntimeError ()
+T Frame struct
+f PC uintptr
+f Func *Func
+f Function string
+f File string
+f Line int
+f Entry uintptr
+T Frames struct
+m Next () (frame Frame, more bool)
+T Func struct
+m Name () string
+m Entry () uintptr
+m FileLine (pc uintptr) (file string, line int)
+F FuncForPC (pc uintptr) *Func
+F GC ()
+C GOARCH
+F GOMAXPROCS (n int) int
+C GOOS
+F GOROOT () string
+F Goexit ()
+F GoroutineProfile (p []StackRecord) (n int, ok bool)
+F Gosched ()
+F KeepAlive (x any)
+F LockOSThread ()
+F MemProfile (p []MemProfileRecord, inuseZero bool) (n int, ok bool)
+V MemProfileRate int
+T MemProfileRecord struct
+f AllocBytes int64
+f FreeBytes int64
+f AllocObjects int64
+f FreeObjects int64
+f Stack0 [32]uintptr
+m InUseBytes () int64
+m InUseObjects () int64
+m Stack () []uintptr
+T MemStats struct
+f Alloc uint64
+f TotalAlloc uint64
+f Sys uint64
+f Lookups uint64
+f Mallocs uint64
+f Frees uint64
+f HeapAlloc uint64
+f HeapSys uint64
+f HeapIdle uint64
+f HeapInuse uint64
+f HeapReleased uint64
+f HeapObjects uint64
+f StackInuse uint64
+f StackSys uint64
+f MSpanInuse uint64
+f MSpanSys uint64
+f MCacheInuse uint64
+f MCacheSys uint64
+f BuckHashSys uint64
+f GCSys uint64
+f OtherSys uint64
+f NextGC uint64
+f LastGC uint64
+f PauseTotalNs uint64
+f PauseNs [256]uint64
+f PauseEnd [256]uint64
+f NumGC uint32
+f NumForcedGC uint32
+f GCCPUFraction float64
+f EnableGC bool
+f DebugGC bool
+f BySize [61]struct{Size uint32; Mallocs uint64; Frees uint64}
+F MutexProfile (p []BlockProfileRecord) (n int, ok bool)
+F NumCPU () int
+F NumCgoCall () int64
+F NumGoroutine () int
+T PanicNilError struct
+m Error () string
+m RuntimeError ()
+T Pinner struct
+m Pin (pointer any)
+m Unpin ()
+F ReadMemStats (m *MemStats)
+F ReadTrace () (buf []byte)
+F SetBlockProfileRate (rate int)
+F SetCPUProfileRate (hz int)
+F SetCgoTraceback (version int, traceback unsafe.Pointer, context unsafe.Pointer, symbolizer unsafe.Pointer)
+F SetDefaultGOMAXPROCS ()
+F SetFinalizer (obj any, finalizer any)
+F SetMutexProfileFraction (rate int) int
+F Stack (buf []byte, all bool) int
+T StackRecord struct
+f Stack0 [32]uintptr
+m Stack () []uintptr
+F StartTrace () error
+F StopTrace ()
+F ThreadCreateProfile (p []StackRecord) (n int, ok bool)
+T TypeAssertionError struct
+m RuntimeError ()
+m Error () string
+F UnlockOSThread ()
+F Version () string
+P debug runtime/debug
+T BuildInfo struct
+f GoVersion string
+f Path string
+f Main Module
+f Deps []*Module
+f Settings []BuildSetting
+m String () string
+T BuildSetting struct
+f Key string
+f Value string
+T CrashOptions struct
+F FreeOSMemory ()
+T GCStats struct
+f LastGC time.Time
+f NumGC int64
+f PauseTotal time.Duration
+f Pause []time.Duration
+f PauseEnd []time.Time
+f PauseQuantiles []time.Duration
+T Module struct
+f Path string
+f Version string
+f Sum string
+f Replace *Module
+F ParseBuildInfo (data string) (bi *BuildInfo, err error)
+F PrintStack ()
+F ReadBuildInfo () (info *BuildInfo, ok bool)
+F ReadGCStats (stats *GCStats)
+F SetCrashOutput (f *os.File, opts CrashOptions) error
+F SetGCPercent (percent int) int
+F SetMaxStack (bytes int) int
+F SetMaxThreads (threads int) int
+F SetMemoryLimit (limit int64) int64
+F SetPanicOnFault (enabled bool) bool
+F SetTraceback (level string)
+F Stack () []byte
+F WriteHeapDump (fd uintptr)
+P slices slices
+F All [Slice ~[]E, E any](s Slice) iter.Seq2[int, E]
+F AppendSeq [Slice ~[]E, E any](s Slice, seq iter.Seq[E]) Slice
+F Backward [Slice ~[]E, E any](s Slice) iter.Seq2[int, E]
+F BinarySearch [S ~[]E, E cmp.Ordered](x S, target E) (int, bool)
+F BinarySearchFunc [S ~[]E, E, T any](x S, target T, cmp func(E, T) int) (int, bool)
+F Chunk [Slice ~[]E, E any](s Slice, n int) iter.Seq[Slice]
+F Clip [S ~[]E, E any](s S) S
+F Clone [S ~[]E, E any](s S) S
+F Collect [E any](seq iter.Seq[E]) []E
+F Compact [S ~[]E, E comparable](s S) S
+F CompactFunc [S ~[]E, E any](s S, eq func(E, E) bool) S
+F Compare [S ~[]E, E cmp.Ordered](s1 S, s2 S) int
+F CompareFunc [S1 ~[]E1, S2 ~[]E2, E1, E2 any](s1 S1, s2 S2, cmp func(E1, E2) int) int
+F Concat [S ~[]E, E any](slices ...S) S
+F Contains [S ~[]E, E comparable](s S, v E) bool
+F ContainsFunc [S ~[]E, E any](s S, f func(E) bool) bool
+F Delete [S ~[]E, E any](s S, i int, j int) S
+F DeleteFunc [S ~[]E, E any](s S, del func(E) bool) S
+F Equal [S ~[]E, E comparable](s1 S, s2 S) bool
+F EqualFunc [S1 ~[]E1, S2 ~[]E2, E1, E2 any](s1 S1, s2 S2, eq func(E1, E2) bool) bool
+F Grow [S ~[]E, E any](s S, n int) S
+F Index [S ~[]E, E comparable](s S, v E) int
+F IndexFunc [S ~[]E, E any](s S, f func(E) bool) int
+F Insert [S ~[]E, E any](s S, i int, v ...E) S
+F IsSorted [S ~[]E, E cmp.Ordered](x S) bool
+F IsSortedFunc [S ~[]E, E any](x S, cmp func(a E, b E) int) bool
+F Max [S ~[]E, E cmp.Ordered](x S) E
+F MaxFunc [S ~[]E, E any](x S, cmp func(a E, b E) int) E
+F Min [S ~[]E, E cmp.Ordered](x S) E
+F MinFunc [S ~[]E, E any](x S, cmp func(a E, b E) int) E
+F Repeat [S ~[]E, E any](x S, count int) S
+F Replace [S ~[]E, E any](s S, i int, j int, v ...E) S
+F Reverse [S ~[]E, E any](s S)
+F Sort [S ~[]E, E cmp.Ordered](x S)
+F SortFunc [S ~[]E, E any](x S, cmp func(a E, b E) int)
+F SortStableFunc [S ~[]E, E any](x S, cmp func(a E, b E) int)
+F Sorted [E cmp.Ordered](seq iter.Seq[E]) []E
+F SortedFunc [E any](seq iter.Seq[E], cmp func(E, E) int) []E
+F SortedStableFunc [E any](seq iter.Seq[E], cmp func(E, E) int) []E
+F Values [Slice ~[]E, E any](s Slice) iter.Seq[E]
+P sort sort
+F Find (n int, cmp func(int) int) (i int, found bool)
+T Float64Slice type
+m Search (x float64) int
+m Len () int
+m Less (i int, j int) bool
+m Swap (i int, j int)
+m Sort ()
+F Float64s (x []float64)
+F Float64sAreSorted (x []float64) bool
+T IntSlice type
+m Search (x int) int
+m Len () int
+m Less (i int, j int) bool
+m Swap (i int, j int)
+m Sort ()
+T Interface interface
+m Len () int
+m Less (i int, j int) bool
+m Swap (i int, j int)
+F Ints (x []int)
+F IntsAreSorted (x []int) bool
+F IsSorted (data Interface) bool
+F Reverse (data Interface) Interface
+F Search (n int, f func(int) bool) int
+F SearchFloat64s (a []float64, x float64) int
+F SearchInts (a []int, x int) int
+F SearchStrings (a []string, x string) int
+F Slice (x any, less func(i int, j int) bool)
+F SliceIsSorted (x any, less func(i int, j int) bool) bool
+F SliceStable (x any, less func(i int, j int) bool)
+F Sort (data Interface)
+F Stable (data Interface)
+T StringSlice type
+m Search (x string) int
+m Len () int
+m Less (i int, j int) bool
+m Swap (i int, j int)
+m Sort ()
+F Strings (x []string)
+F StringsAreSorted (x []string) bool
+P strconv strconv
+F AppendBool (dst []byte, b bool) []byte
+F AppendFloat (dst []byte, f float64, fmt byte, prec int, bitSize int) []byte
+F AppendInt (dst []byte, i int64, base int) []byte
+F AppendQuote (dst []byte, s string) []byte
+F AppendQuoteRune (dst []byte, r rune) []byte
+F AppendQuoteRuneToASCII (dst []byte, r rune) []byte
+F AppendQuoteRuneToGraphic (dst []byte, r rune) []byte
+F AppendQuoteToASCII (dst []byte, s string) []byte
+F AppendQuoteToGraphic (dst []byte, s string) []byte
+F AppendUint (dst []byte, i uint64, base int) []byte
+F Atoi (s string) (int, error)
+F CanBackquote (s string) bool
+V ErrRange error
+V ErrSyntax error
+F FormatBool (b bool) string
+F FormatComplex (c complex128, fmt byte, prec int, bitSize int) string
+F FormatFloat (f float64, fmt byte, prec int, bitSize int) string
+F FormatInt (i int64, base int) string
+F FormatUint (i uint64, base int) string
+C IntSize
+F IsGraphic (r rune) bool
+F IsPrint (r rune) bool
+F Itoa (i int) string
+T NumError struct
+f Func string
+f Num string
+f Err error
+m Error () string
+m Unwrap () error
+F ParseBool (str string) (bool, error)
+F ParseComplex (s string, bitSize int) (complex128, error)
+F ParseFloat (s string, bitSize int) (float64, error)
+F ParseInt (s string, base int, bitSize int) (i int64, err error)
+F ParseUint (s string, base int, bitSize int) (uint64, error)
+F Quote (s string) string
+F QuoteRune (r rune) string
+F QuoteRuneToASCII (r rune) string
+F QuoteRuneToGraphic (r rune) string
+F QuoteToASCII (s string) string
+F QuoteToGraphic (s string) string
+F QuotedPrefix (s string) (string, error)
+F Unquote (s string) (string, error)
+F UnquoteChar (s string, quote byte) (value rune, multibyte bool, tail string, err error)
+P strings strings
+T Builder struct
+m String () string
+m Len () int
+m Cap () int
+m Reset ()
+m Grow (n int)
+m Write (p []byte) (int, error)
+m WriteByte (c byte) error
+m WriteRune (r rune) (int, error)
+m WriteString (s string) (int, error)
+F Clone (s string) string
+F Compare (a string, b string) int
+F Contains (s string, substr string) bool
+F ContainsAny (s string, chars string) bool
+F ContainsFunc (s string, f func(rune) bool) bool
+F ContainsRune (s string, r rune) bool
+F Count (s string, substr string) int
+F Cut (s string, sep string) (before string, after string, found bool)
+F CutLast (s string, sep string) (before string, after string, found bool)
+F CutPrefix (s string, prefix string) (after string, found bool)
+F CutSuffix (s string, suffix string) (before string, found bool)
+F EqualFold (s string, t string) bool
+F Fields (s string) []string
+F FieldsFunc (s string, f func(rune) bool) []string
+F FieldsFuncSeq (s string, f func(rune) bool) iter.Seq[string]
+F FieldsSeq (s string) iter.Seq[string]
+F HasPrefix (s string, prefix string) bool
+F HasSuffix (s string, suffix string) bool
+F Index (s string, substr string) int
+F IndexAny (s string, chars string) int
+F IndexByte (s string, c byte) int
+F IndexFunc (s string, f func(rune) bool) int
+F IndexRune (s string, r rune) int
+F Join (elems []string, sep string) string
+F LastIndex (s string, substr string) int
+F LastIndexAny (s string, chars string) int
+F LastIndexByte (s string, c byte) int
+F LastIndexFunc (s string, f func(rune) bool) int
+F Lines (s string) iter.Seq[string]
+F Map (mapping func(rune) rune, s string) string
+F NewReader (s string) *Reader
+F NewReplacer (oldnew ...string) *Replacer
+T Reader struct
+m Len () int
+m Size () int64
+m Read (b []byte) (n int, err error)
+m ReadAt (b []byte, off int64) (n int, err error)
+m ReadByte () (byte, error)
+m UnreadByte () error
+m ReadRune () (ch rune, size int, err error)
+m UnreadRune () error
+m Seek (offset int64, whence int) (int64, error)
+m WriteTo (w io.Writer) (n int64, err error)
+m Reset (s string)
+F Repeat (s string, count int) string
+F Replace (s string, old string, new string, n int) string
+F ReplaceAll (s string, old string, new string) string
+T Replacer struct
+m Replace (s string) string
+m WriteString (w io.Writer, s string) (n int, err error)
+F Split (s string, sep string) []string
+F SplitAfter (s string, sep string) []string
+F SplitAfterN (s string, sep string, n int) []string
+F SplitAfterSeq (s string, sep string) iter.Seq[string]
+F SplitN (s string, sep string, n int) []string
+F SplitSeq (s string, sep string) iter.Seq[string]
+F Title (s string) string
+F ToLower (s string) string
+F ToLowerSpecial (c unicode.SpecialCase, s string) string
+F ToTitle (s string) string
+F ToTitleSpecial (c unicode.SpecialCase, s string) string
+F ToUpper (s string) string
+F ToUpperSpecial (c unicode.SpecialCase, s string) string
+F ToValidUTF8 (s string, replacement string) string
+F Trim (s string, cutset string) string
+F TrimFunc (s string, f func(rune) bool) string
+F TrimLeft (s string, cutset string) string
+F TrimLeftFunc (s string, f func(rune) bool) string
+F TrimPrefix (s string, prefix string) string
+F TrimRight (s string, cutset string) string
+F TrimRightFunc (s string, f func(rune) bool) string
+F TrimSpace (s string) string
+F TrimSuffix (s string, suffix string) string
+P structs structs
+T HostLayout struct
+P sync sync
+T Cond struct
+f L Locker
+m Wait ()
+m Signal ()
+m Broadcast ()
+T Locker interface
+m Lock ()
+m Unlock ()
+T Map struct
+m Load (key any) (value any, ok bool)
+m Store (key any, value any)
+m Clear ()
+m LoadOrStore (key any, value any) (actual any, loaded bool)
+m LoadAndDelete (key any) (value any, loaded bool)
+m Delete (key any)
+m Swap (key any, value any) (previous any, loaded bool)
+m CompareAndSwap (key any, old any, new any) (swapped bool)
+m CompareAndDelete (key any, old any) (deleted bool)
+m Range (f func(key any, value any) bool)
+T Mutex struct
+m Lock ()
+m TryLock () bool
+m Unlock ()
+F NewCond (l Locker) *Cond
+T Once struct
+m Do (f func())
+F OnceFunc (f func()) func()
+F OnceValue [T any](f func() T) func() T
+F OnceValues [T1, T2 any](f func() (T1, T2)) func() (T1, T2)
+T Pool struct
+f New func() any
+m Put (x any)
+m Get () any
+T RWMutex struct
+m RLock ()
+m TryRLock () bool
+m RUnlock ()
+m Lock ()
+m TryLock () bool
+m Unlock ()
+m RLocker () Locker
+T WaitGroup struct
+m Add (delta int)
+m Done ()
+m Wait ()
+m Go (f func())
+P atomic sync/atomic
+F AddInt32 (addr *int32, delta int32) (new int32)
+F AddInt64 (addr *int64, delta int64) (new int64)
+F AddUint32 (addr *uint32, delta uint32) (new uint32)
+F AddUint64 (addr *uint64, delta uint64) (new uint64)
+F AddUintptr (addr *uintptr, delta uintptr) (new uintptr)
+F AndInt32 (addr *int32, mask int32) (old int32)
+F AndInt64 (addr *int64, mask int64) (old int64)
+F AndUint32 (addr *uint32, mask uint32) (old uint32)
+F AndUint64 (addr *uint64, mask uint64) (old uint64)
+F AndUintptr (addr *uintptr, mask uintptr) (old uintptr)
+T Bool struct
+m Load () bool
+m Store (val bool)
+m Swap (new bool) (old bool)
+m CompareAndSwap (old bool, new bool) (swapped bool)
+F CompareAndSwapInt32 (addr *int32, old int32, new int32) (swapped bool)
+F CompareAndSwapInt64 (addr *int64, old int64, new int64) (swapped bool)
+F CompareAndSwapPointer (addr *unsafe.Pointer, old unsafe.Pointer, new unsafe.Pointer) (swapped bool)
+F CompareAndSwapUint32 (addr *uint32, old uint32, new uint32) (swapped bool)
+F CompareAndSwapUint64 (addr *uint64, old uint64, new uint64) (swapped bool)
+F CompareAndSwapUintptr (addr *uintptr, old uintptr, new uintptr) (swapped bool)
+T Int32 struct
+m Load () int32
+m Store (val int32)
+m Swap (new int32) (old int32)
+m CompareAndSwap (old int32, new int32) (swapped bool)
+m Add (delta int32) (new int32)
+m And (mask int32) (old int32)
+m Or (mask int32) (old int32)
+T Int64 struct
+m Load () int64
+m Store (val int64)
+m Swap (new int64) (old int64)
+m CompareAndSwap (old int64, new int64) (swapped bool)
+m Add (delta int64) (new int64)
+m And (mask int64) (old int64)
+m Or (mask int64) (old int64)
+F LoadInt32 (addr *int32) (val int32)
+F LoadInt64 (addr *int64) (val int64)
+F LoadPointer (addr *unsafe.Pointer) (val unsafe.Pointer)
+F LoadUint32 (addr *uint32) (val uint32)
+F LoadUint64 (addr *uint64) (val uint64)
+F LoadUintptr (addr *uintptr) (val uintptr)
+F OrInt32 (addr *int32, mask int32) (old int32)
+F OrInt64 (addr *int64, mask int64) (old int64)
+F OrUint32 (addr *uint32, mask uint32) (old uint32)
+F OrUint64 (addr *uint64, mask uint64) (old uint64)
+F OrUintptr (addr *uintptr, mask uintptr) (old uintptr)
+T Pointer struct
+m Load () *T
+m Store (val *T)
+m Swap (new *T) (old *T)
+m CompareAndSwap (old *T, new *T) (swapped bool)
+F StoreInt32 (addr *int32, val int32)
+F StoreInt64 (addr *int64, val int64)
+F StorePointer (addr *unsafe.Pointer, val unsafe.Pointer)
+F StoreUint32 (addr *uint32, val uint32)
+F StoreUint64 (addr *uint64, val uint64)
+F StoreUintptr (addr *uintptr, val uintptr)
+F SwapInt32 (addr *int32, new int32) (old int32)
+F SwapInt64 (addr *int64, new int64) (old int64)
+F SwapPointer (addr *unsafe.Pointer, new unsafe.Pointer) (old unsafe.Pointer)
+F SwapUint32 (addr *uint32, new uint32) (old uint32)
+F SwapUint64 (addr *uint64, new uint64) (old uint64)
+F SwapUintptr (addr *uintptr, new uintptr) (old uintptr)
+T Uint32 struct
+m Load () uint32
+m Store (val uint32)
+m Swap (new uint32) (old uint32)
+m CompareAndSwap (old uint32, new uint32) (swapped bool)
+m Add (delta uint32) (new uint32)
+m And (mask uint32) (old uint32)
+m Or (mask uint32) (old uint32)
+T Uint64 struct
+m Load () uint64
+m Store (val uint64)
+m Swap (new uint64) (old uint64)
+m CompareAndSwap (old uint64, new uint64) (swapped bool)
+m Add (delta uint64) (new uint64)
+m And (mask uint64) (old uint64)
+m Or (mask uint64) (old uint64)
+T Uintptr struct
+m Load () uintptr
+m Store (val uintptr)
+m Swap (new uintptr) (old uintptr)
+m CompareAndSwap (old uintptr, new uintptr) (swapped bool)
+m Add (delta uintptr) (new uintptr)
+m And (mask uintptr) (old uintptr)
+m Or (mask uintptr) (old uintptr)
+T Value struct
+m Load () (val any)
+m Store (val any)
+m Swap (new any) (old any)
+m CompareAndSwap (old any, new any) (swapped bool)
+P testing testing
+F AllocsPerRun (runs int, f func()) (avg float64)
+T B struct
+f N int
+m StartTimer ()
+m StopTimer ()
+m ResetTimer ()
+m SetBytes (n int64)
+m ReportAllocs ()
+m Elapsed () time.Duration
+m ReportMetric (n float64, unit string)
+m Loop () bool
+m Run (name string, f func(b *B)) bool
+m RunParallel (body func(*PB))
+m SetParallelism (p int)
+F Benchmark (f func(b *B)) BenchmarkResult
+T BenchmarkResult struct
+f N int
+f T time.Duration
+f Bytes int64
+f MemAllocs uint64
+f MemBytes uint64
+f Extra map[string]float64
+m NsPerOp () int64
+m AllocsPerOp () int64
+m AllocedBytesPerOp () int64
+m String () string
+m MemString () string
+T Cover struct
+f Mode string
+f Counters map[string][]uint32
+f Blocks map[string][]CoverBlock
+f CoveredPackages string
+T CoverBlock struct
+f Line0 uint32
+f Col0 uint16
+f Line1 uint32
+f Col1 uint16
+f Stmts uint16
+F CoverMode () string
+F Coverage () float64
+T F struct
+m Helper ()
+m Fail ()
+m Skipped () bool
+m Add (args ...any)
+m Fuzz (ff any)
+F Init ()
+T InternalBenchmark struct
+f Name string
+f F func(b *B)
+T InternalExample struct
+f Name string
+f F func()
+f Output string
+f Unordered bool
+T InternalFuzzTarget struct
+f Name string
+f Fn func(f *F)
+T InternalTest struct
+f Name string
+f F func(*T)
+T M struct
+m Run () (code int)
+F Main (matchString func(pat string, str string) (bool, error), tests []InternalTest, benchmarks []InternalBenchmark, examples []InternalExample)
+F MainStart (deps testDeps, tests []InternalTest, benchmarks []InternalBenchmark, fuzzTargets []InternalFuzzTarget, examples []InternalExample) *M
+T PB struct
+m Next () bool
+F RegisterCover (c Cover)
+F RunBenchmarks (matchString func(pat string, str string) (bool, error), benchmarks []InternalBenchmark)
+F RunExamples (matchString func(pat string, str string) (bool, error), examples []InternalExample) (ok bool)
+F RunTests (matchString func(pat string, str string) (bool, error), tests []InternalTest) (ok bool)
+F Short () bool
+T T struct
+m Parallel ()
+m Setenv (key string, value string)
+m Chdir (dir string)
+m Run (name string, f func(t *T)) bool
+m Deadline () (deadline time.Time, ok bool)
+T TB interface
+m ArtifactDir () string
+m Attr (key string, value string)
+m Chdir (dir string)
+m Cleanup (func())
+m Context () context.Context
+m Error (args ...any)
+m Errorf (format string, args ...any)
+m Fail ()
+m FailNow ()
+m Failed () bool
+m Fatal (args ...any)
+m Fatalf (format string, args ...any)
+m Helper ()
+m Log (args ...any)
+m Logf (format string, args ...any)
+m Name () string
+m Output () io.Writer
+m Setenv (key string, value string)
+m Skip (args ...any)
+m SkipNow ()
+m Skipf (format string, args ...any)
+m Skipped () bool
+m TempDir () string
+F Testing () bool
+F Verbose () bool
+P fstest testing/fstest
+T MapFS type
+m Open (name string) (fs.File, error)
+m ReadLink (name string) (string, error)
+m Lstat (name string) (fs.FileInfo, error)
+m ReadFile (name string) ([]byte, error)
+m Stat (name string) (fs.FileInfo, error)
+m ReadDir (name string) ([]fs.DirEntry, error)
+m Glob (pattern string) ([]string, error)
+m Sub (dir string) (fs.FS, error)
+T MapFile struct
+f Data []byte
+f Mode fs.FileMode
+f ModTime time.Time
+f Sys any
+F TestFS (fsys fs.FS, expected ...string) error
+P scanner text/scanner
+C Char
+C Comment
+C EOF
+C Float
+C GoTokens
+C GoWhitespace
+C Ident
+C Int
+T Position struct
+f Filename string
+f Offset int
+f Line int
+f Column int
+m IsValid () bool
+m String () string
+C RawString
+C ScanChars
+C ScanComments
+C ScanFloats
+C ScanIdents
+C ScanInts
+C ScanRawStrings
+C ScanStrings
+T Scanner struct
+f Error func(s *Scanner, msg string)
+f ErrorCount int
+f Mode uint
+f Whitespace uint64
+f IsIdentRune func(ch rune, i int) bool
+f Position Position
+m Init (src io.Reader) *Scanner
+m Next () rune
+m Peek () rune
+m Scan () rune
+m Pos () (pos Position)
+m TokenText () string
+C SkipComments
+C String
+F TokenString (tok rune) string
+P tabwriter text/tabwriter
+C AlignRight
+C Debug
+C DiscardEmptyColumns
+C Escape
+C FilterHTML
+F NewWriter (output io.Writer, minwidth int, tabwidth int, padding int, padchar byte, flags uint) *Writer
+C StripEscape
+C TabIndent
+T Writer struct
+m Init (output io.Writer, minwidth int, tabwidth int, padding int, padchar byte, flags uint) *Writer
+m Flush () error
+m Write (buf []byte) (n int, err error)
+P template text/template
+T ExecError struct
+f Name string
+f Err error
+m Error () string
+m Unwrap () error
+T FuncMap type
+F HTMLEscape (w io.Writer, b []byte)
+F HTMLEscapeString (s string) string
+F HTMLEscaper (args ...any) string
+F IsTrue (val any) (truth bool, ok bool)
+F JSEscape (w io.Writer, b []byte)
+F JSEscapeString (s string) string
+F JSEscaper (args ...any) string
+F Must (t *Template, err error) *Template
+F New (name string) *Template
+F ParseFS (fsys fs.FS, patterns ...string) (*Template, error)
+F ParseFiles (filenames ...string) (*Template, error)
+F ParseGlob (pattern string) (*Template, error)
+T Template struct
+f Tree *parse.Tree
+m ExecuteTemplate (wr io.Writer, name string, data any) error
+m Execute (wr io.Writer, data any) error
+m DefinedTemplates () string
+m ParseFiles (filenames ...string) (*Template, error)
+m ParseGlob (pattern string) (*Template, error)
+m ParseFS (fsys fs.FS, patterns ...string) (*Template, error)
+m Option (opt ...string) *Template
+m Name () string
+m New (name string) *Template
+m Clone () (*Template, error)
+m AddParseTree (name string, tree *parse.Tree) (*Template, error)
+m Templates () []*Template
+m Delims (left string, right string) *Template
+m Funcs (funcMap FuncMap) *Template
+m Lookup (name string) *Template
+m Parse (text string) (*Template, error)
+F URLQueryEscaper (args ...any) string
+P parse text/template/parse
+T ActionNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+f Pipe *PipeNode
+m String () string
+m Copy () Node
+T BoolNode struct
+f NodeType NodeType
+f Pos Pos
+f True bool
+m String () string
+m Copy () Node
+T BranchNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+f Pipe *PipeNode
+f List *ListNode
+f ElseList *ListNode
+m String () string
+m Copy () Node
+T BreakNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+m Copy () Node
+m String () string
+T ChainNode struct
+f NodeType NodeType
+f Pos Pos
+f Node Node
+f Field []string
+m Add (field string)
+m String () string
+m Copy () Node
+T CommandNode struct
+f NodeType NodeType
+f Pos Pos
+f Args []Node
+m String () string
+m Copy () Node
+T CommentNode struct
+f NodeType NodeType
+f Pos Pos
+f Text string
+m String () string
+m Copy () Node
+T ContinueNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+m Copy () Node
+m String () string
+T DotNode struct
+f NodeType NodeType
+f Pos Pos
+m Type () NodeType
+m String () string
+m Copy () Node
+T FieldNode struct
+f NodeType NodeType
+f Pos Pos
+f Ident []string
+m String () string
+m Copy () Node
+T IdentifierNode struct
+f NodeType NodeType
+f Pos Pos
+f Ident string
+m SetPos (pos Pos) *IdentifierNode
+m SetTree (t *Tree) *IdentifierNode
+m String () string
+m Copy () Node
+T IfNode struct
+f BranchNode BranchNode
+m Copy () Node
+F IsEmptyTree (n Node) bool
+T ListNode struct
+f NodeType NodeType
+f Pos Pos
+f Nodes []Node
+m String () string
+m CopyList () *ListNode
+m Copy () Node
+T Mode type
+F New (name string, funcs ...map[string]any) *Tree
+F NewIdentifier (ident string) *IdentifierNode
+T NilNode struct
+f NodeType NodeType
+f Pos Pos
+m Type () NodeType
+m String () string
+m Copy () Node
+T Node interface
+m Copy () Node
+m Position () Pos
+m String () string
+m Type () NodeType
+C NodeAction
+C NodeBool
+C NodeBreak
+C NodeChain
+C NodeCommand
+C NodeComment
+C NodeContinue
+C NodeDot
+C NodeField
+C NodeIdentifier
+C NodeIf
+C NodeList
+C NodeNil
+C NodeNumber
+C NodePipe
+C NodeRange
+C NodeString
+C NodeTemplate
+C NodeText
+T NodeType type
+m Type () NodeType
+C NodeVariable
+C NodeWith
+T NumberNode struct
+f NodeType NodeType
+f Pos Pos
+f IsInt bool
+f IsUint bool
+f IsFloat bool
+f IsComplex bool
+f Int64 int64
+f Uint64 uint64
+f Float64 float64
+f Complex128 complex128
+f Text string
+m String () string
+m Copy () Node
+F Parse (name string, text string, leftDelim string, rightDelim string, funcs ...map[string]any) (map[string]*Tree, error)
+C ParseComments
+T PipeNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+f IsAssign bool
+f Decl []*VariableNode
+f Cmds []*CommandNode
+m String () string
+m CopyPipe () *PipeNode
+m Copy () Node
+T Pos type
+m Position () Pos
+T RangeNode struct
+f BranchNode BranchNode
+m Copy () Node
+C SkipFuncCheck
+T StringNode struct
+f NodeType NodeType
+f Pos Pos
+f Quoted string
+f Text string
+m String () string
+m Copy () Node
+T TemplateNode struct
+f NodeType NodeType
+f Pos Pos
+f Line int
+f Name string
+f Pipe *PipeNode
+m String () string
+m Copy () Node
+T TextNode struct
+f NodeType NodeType
+f Pos Pos
+f Text []byte
+m String () string
+m Copy () Node
+T Tree struct
+f Name string
+f ParseName string
+f Root *ListNode
+f Mode Mode
+m Copy () *Tree
+m ErrorContext (n Node) (location string, context string)
+m Parse (text string, leftDelim string, rightDelim string, treeSet map[string]*Tree, funcs ...map[string]any) (tree *Tree, err error)
+T VariableNode struct
+f NodeType NodeType
+f Pos Pos
+f Ident []string
+m String () string
+m Copy () Node
+T WithNode struct
+f BranchNode BranchNode
+m Copy () Node
+P time time
+C ANSIC
+F After (d Duration) <-chan Time
+F AfterFunc (d Duration, f func()) *Timer
+C April
+C August
+F Date (year int, month Month, day int, hour int, min int, sec int, nsec int, loc *Location) Time
+C DateOnly
+C DateTime
+C December
+T Duration type
+m String () string
+m Nanoseconds () int64
+m Microseconds () int64
+m Milliseconds () int64
+m Seconds () float64
+m Minutes () float64
+m Hours () float64
+m Truncate (m Duration) Duration
+m Round (m Duration) Duration
+m Abs () Duration
+C February
+F FixedZone (name string, offset int) *Location
+C Friday
+C Hour
+C January
+C July
+C June
+C Kitchen
+C Layout
+F LoadLocation (name string) (*Location, error)
+F LoadLocationFromTZData (name string, data []byte) (*Location, error)
+V Local *Location
+T Location struct
+m String () string
+C March
+C May
+C Microsecond
+C Millisecond
+C Minute
+C Monday
+T Month type
+m String () string
+C Nanosecond
+F NewTicker (d Duration) *Ticker
+F NewTimer (d Duration) *Timer
+C November
+F Now () Time
+C October
+F Parse (layout string, value string) (Time, error)
+F ParseDuration (s string) (Duration, error)
+T ParseError struct
+f Layout string
+f Value string
+f LayoutElem string
+f ValueElem string
+f Message string
+m Error () string
+F ParseInLocation (layout string, value string, loc *Location) (Time, error)
+C RFC1123
+C RFC1123Z
+C RFC3339
+C RFC3339Nano
+C RFC822
+C RFC822Z
+C RFC850
+C RubyDate
+C Saturday
+C Second
+C September
+F Since (t Time) Duration
+F Sleep (d Duration)
+C Stamp
+C StampMicro
+C StampMilli
+C StampNano
+C Sunday
+C Thursday
+F Tick (d Duration) <-chan Time
+T Ticker struct
+f C <-chan Time
+m Stop ()
+m Reset (d Duration)
+T Time struct
+m String () string
+m GoString () string
+m Format (layout string) string
+m AppendFormat (b []byte, layout string) []byte
+m IsZero () bool
+m After (u Time) bool
+m Before (u Time) bool
+m Compare (u Time) int
+m Equal (u Time) bool
+m Date () (year int, month Month, day int)
+m Year () int
+m Month () Month
+m Day () int
+m Weekday () Weekday
+m ISOWeek () (year int, week int)
+m Clock () (hour int, min int, sec int)
+m Hour () int
+m Minute () int
+m Second () int
+m Nanosecond () int
+m YearDay () int
+m Add (d Duration) Time
+m Sub (u Time) Duration
+m AddDate (years int, months int, days int) Time
+m UTC () Time
+m Local () Time
+m In (loc *Location) Time
+m Location () *Location
+m Zone () (name string, offset int)
+m ZoneBounds () (start Time, end Time)
+m Unix () int64
+m UnixMilli () int64
+m UnixMicro () int64
+m UnixNano () int64
+m AppendBinary (b []byte) ([]byte, error)
+m MarshalBinary () ([]byte, error)
+m UnmarshalBinary (data []byte) error
+m GobEncode () ([]byte, error)
+m GobDecode (data []byte) error
+m MarshalJSON () ([]byte, error)
+m UnmarshalJSON (data []byte) error
+m AppendText (b []byte) ([]byte, error)
+m MarshalText () ([]byte, error)
+m UnmarshalText (data []byte) error
+m IsDST () bool
+m Truncate (d Duration) Time
+m Round (d Duration) Time
+C TimeOnly
+T Timer struct
+f C <-chan Time
+m Stop () bool
+m Reset (d Duration) bool
+C Tuesday
+V UTC *Location
+F Unix (sec int64, nsec int64) Time
+C UnixDate
+F UnixMicro (usec int64) Time
+F UnixMilli (msec int64) Time
+F Until (t Time) Duration
+C Wednesday
+T Weekday type
+m String () string
+P unicode unicode
+V ASCII_Hex_Digit *RangeTable
+V Adlam *RangeTable
+V Ahom *RangeTable
+V Anatolian_Hieroglyphs *RangeTable
+V Arabic *RangeTable
+V Armenian *RangeTable
+V Avestan *RangeTable
+V AzeriCase SpecialCase
+V Balinese *RangeTable
+V Bamum *RangeTable
+V Bassa_Vah *RangeTable
+V Batak *RangeTable
+V Bengali *RangeTable
+V Beria_Erfe *RangeTable
+V Bhaiksuki *RangeTable
+V Bidi_Control *RangeTable
+V Bopomofo *RangeTable
+V Brahmi *RangeTable
+V Braille *RangeTable
+V Buginese *RangeTable
+V Buhid *RangeTable
+V C *RangeTable
+V Canadian_Aboriginal *RangeTable
+V Carian *RangeTable
+T CaseRange struct
+f Lo uint32
+f Hi uint32
+f Delta d
+V CaseRanges []CaseRange
+V Categories map[string]*RangeTable
+V CategoryAliases map[string]string
+V Caucasian_Albanian *RangeTable
+V Cc *RangeTable
+V Cf *RangeTable
+V Chakma *RangeTable
+V Cham *RangeTable
+V Cherokee *RangeTable
+V Chorasmian *RangeTable
+V Cn *RangeTable
+V Co *RangeTable
+V Common *RangeTable
+V Coptic *RangeTable
+V Cs *RangeTable
+V Cuneiform *RangeTable
+V Cypriot *RangeTable
+V Cypro_Minoan *RangeTable
+V Cyrillic *RangeTable
+V Dash *RangeTable
+V Deprecated *RangeTable
+V Deseret *RangeTable
+V Devanagari *RangeTable
+V Diacritic *RangeTable
+V Digit *RangeTable
+V Dives_Akuru *RangeTable
+V Dogra *RangeTable
+V Duployan *RangeTable
+V Egyptian_Hieroglyphs *RangeTable
+V Elbasan *RangeTable
+V Elymaic *RangeTable
+V Ethiopic *RangeTable
+V Extender *RangeTable
+V FoldCategory map[string]*RangeTable
+V FoldScript map[string]*RangeTable
+V Garay *RangeTable
+V Georgian *RangeTable
+V Glagolitic *RangeTable
+V Gothic *RangeTable
+V Grantha *RangeTable
+V GraphicRanges []*RangeTable
+V Greek *RangeTable
+V Gujarati *RangeTable
+V Gunjala_Gondi *RangeTable
+V Gurmukhi *RangeTable
+V Gurung_Khema *RangeTable
+V Han *RangeTable
+V Hangul *RangeTable
+V Hanifi_Rohingya *RangeTable
+V Hanunoo *RangeTable
+V Hatran *RangeTable
+V Hebrew *RangeTable
+V Hex_Digit *RangeTable
+V Hiragana *RangeTable
+V Hyphen *RangeTable
+V IDS_Binary_Operator *RangeTable
+V IDS_Trinary_Operator *RangeTable
+V IDS_Unary_Operator *RangeTable
+V ID_Compat_Math_Continue *RangeTable
+V ID_Compat_Math_Start *RangeTable
+V Ideographic *RangeTable
+V Imperial_Aramaic *RangeTable
+F In (r rune, ranges ...*RangeTable) bool
+V Inherited *RangeTable
+V Inscriptional_Pahlavi *RangeTable
+V Inscriptional_Parthian *RangeTable
+F Is (rangeTab *RangeTable, r rune) bool
+F IsControl (r rune) bool
+F IsDigit (r rune) bool
+F IsGraphic (r rune) bool
+F IsLetter (r rune) bool
+F IsLower (r rune) bool
+F IsMark (r rune) bool
+F IsNumber (r rune) bool
+F IsOneOf (ranges []*RangeTable, r rune) bool
+F IsPrint (r rune) bool
+F IsPunct (r rune) bool
+F IsSpace (r rune) bool
+F IsSymbol (r rune) bool
+F IsTitle (r rune) bool
+F IsUpper (r rune) bool
+V Javanese *RangeTable
+V Join_Control *RangeTable
+V Kaithi *RangeTable
+V Kannada *RangeTable
+V Katakana *RangeTable
+V Kawi *RangeTable
+V Kayah_Li *RangeTable
+V Kharoshthi *RangeTable
+V Khitan_Small_Script *RangeTable
+V Khmer *RangeTable
+V Khojki *RangeTable
+V Khudawadi *RangeTable
+V Kirat_Rai *RangeTable
+V L *RangeTable
+V LC *RangeTable
+V Lao *RangeTable
+V Latin *RangeTable
+V Lepcha *RangeTable
+V Letter *RangeTable
+V Limbu *RangeTable
+V Linear_A *RangeTable
+V Linear_B *RangeTable
+V Lisu *RangeTable
+V Ll *RangeTable
+V Lm *RangeTable
+V Lo *RangeTable
+V Logical_Order_Exception *RangeTable
+V Lower *RangeTable
+C LowerCase
+V Lt *RangeTable
+V Lu *RangeTable
+V Lycian *RangeTable
+V Lydian *RangeTable
+V M *RangeTable
+V Mahajani *RangeTable
+V Makasar *RangeTable
+V Malayalam *RangeTable
+V Mandaic *RangeTable
+V Manichaean *RangeTable
+V Marchen *RangeTable
+V Mark *RangeTable
+V Masaram_Gondi *RangeTable
+C MaxASCII
+C MaxCase
+C MaxLatin1
+C MaxRune
+V Mc *RangeTable
+V Me *RangeTable
+V Medefaidrin *RangeTable
+V Meetei_Mayek *RangeTable
+V Mende_Kikakui *RangeTable
+V Meroitic_Cursive *RangeTable
+V Meroitic_Hieroglyphs *RangeTable
+V Miao *RangeTable
+V Mn *RangeTable
+V Modi *RangeTable
+V Modifier_Combining_Mark *RangeTable
+V Mongolian *RangeTable
+V Mro *RangeTable
+V Multani *RangeTable
+V Myanmar *RangeTable
+V N *RangeTable
+V Nabataean *RangeTable
+V Nag_Mundari *RangeTable
+V Nandinagari *RangeTable
+V Nd *RangeTable
+V New_Tai_Lue *RangeTable
+V Newa *RangeTable
+V Nko *RangeTable
+V Nl *RangeTable
+V No *RangeTable
+V Noncharacter_Code_Point *RangeTable
+V Number *RangeTable
+V Nushu *RangeTable
+V Nyiakeng_Puachue_Hmong *RangeTable
+V Ogham *RangeTable
+V Ol_Chiki *RangeTable
+V Ol_Onal *RangeTable
+V Old_Hungarian *RangeTable
+V Old_Italic *RangeTable
+V Old_North_Arabian *RangeTable
+V Old_Permic *RangeTable
+V Old_Persian *RangeTable
+V Old_Sogdian *RangeTable
+V Old_South_Arabian *RangeTable
+V Old_Turkic *RangeTable
+V Old_Uyghur *RangeTable
+V Oriya *RangeTable
+V Osage *RangeTable
+V Osmanya *RangeTable
+V Other *RangeTable
+V Other_Alphabetic *RangeTable
+V Other_Default_Ignorable_Code_Point *RangeTable
+V Other_Grapheme_Extend *RangeTable
+V Other_ID_Continue *RangeTable
+V Other_ID_Start *RangeTable
+V Other_Lowercase *RangeTable
+V Other_Math *RangeTable
+V Other_Uppercase *RangeTable
+V P *RangeTable
+V Pahawh_Hmong *RangeTable
+V Palmyrene *RangeTable
+V Pattern_Syntax *RangeTable
+V Pattern_White_Space *RangeTable
+V Pau_Cin_Hau *RangeTable
+V Pc *RangeTable
+V Pd *RangeTable
+V Pe *RangeTable
+V Pf *RangeTable
+V Phags_Pa *RangeTable
+V Phoenician *RangeTable
+V Pi *RangeTable
+V Po *RangeTable
+V Prepended_Concatenation_Mark *RangeTable
+V PrintRanges []*RangeTable
+V Properties map[string]*RangeTable
+V Ps *RangeTable
+V Psalter_Pahlavi *RangeTable
+V Punct *RangeTable
+V Quotation_Mark *RangeTable
+V Radical *RangeTable
+T Range16 struct
+f Lo uint16
+f Hi uint16
+f Stride uint16
+T Range32 struct
+f Lo uint32
+f Hi uint32
+f Stride uint32
+T RangeTable struct
+f R16 []Range16
+f R32 []Range32
+f LatinOffset int
+V Regional_Indicator *RangeTable
+V Rejang *RangeTable
+C ReplacementChar
+V Runic *RangeTable
+V S *RangeTable
+V STerm *RangeTable
+V Samaritan *RangeTable
+V Saurashtra *RangeTable
+V Sc *RangeTable
+V Scripts map[string]*RangeTable
+V Sentence_Terminal *RangeTable
+V Sharada *RangeTable
+V Shavian *RangeTable
+V Siddham *RangeTable
+V Sidetic *RangeTable
+V SignWriting *RangeTable
+F SimpleFold (r rune) rune
+V Sinhala *RangeTable
+V Sk *RangeTable
+V Sm *RangeTable
+V So *RangeTable
+V Soft_Dotted *RangeTable
+V Sogdian *RangeTable
+V Sora_Sompeng *RangeTable
+V Soyombo *RangeTable
+V Space *RangeTable
+T SpecialCase type
+m ToUpper (r rune) rune
+m ToTitle (r rune) rune
+m ToLower (r rune) rune
+V Sundanese *RangeTable
+V Sunuwar *RangeTable
+V Syloti_Nagri *RangeTable
+V Symbol *RangeTable
+V Syriac *RangeTable
+V Tagalog *RangeTable
+V Tagbanwa *RangeTable
+V Tai_Le *RangeTable
+V Tai_Tham *RangeTable
+V Tai_Viet *RangeTable
+V Tai_Yo *RangeTable
+V Takri *RangeTable
+V Tamil *RangeTable
+V Tangsa *RangeTable
+V Tangut *RangeTable
+V Telugu *RangeTable
+V Terminal_Punctuation *RangeTable
+V Thaana *RangeTable
+V Thai *RangeTable
+V Tibetan *RangeTable
+V Tifinagh *RangeTable
+V Tirhuta *RangeTable
+V Title *RangeTable
+C TitleCase
+F To (_case int, r rune) rune
+F ToLower (r rune) rune
+F ToTitle (r rune) rune
+F ToUpper (r rune) rune
+V Todhri *RangeTable
+V Tolong_Siki *RangeTable
+V Toto *RangeTable
+V Tulu_Tigalari *RangeTable
+V TurkishCase SpecialCase
+V Ugaritic *RangeTable
+V Unified_Ideograph *RangeTable
+V Upper *RangeTable
+C UpperCase
+C UpperLower
+V Vai *RangeTable
+V Variation_Selector *RangeTable
+C Version
+V Vithkuqi *RangeTable
+V Wancho *RangeTable
+V Warang_Citi *RangeTable
+V White_Space *RangeTable
+V Yezidi *RangeTable
+V Yi *RangeTable
+V Z *RangeTable
+V Zanabazar_Square *RangeTable
+V Zl *RangeTable
+V Zp *RangeTable
+V Zs *RangeTable
+P utf16 unicode/utf16
+F AppendRune (a []uint16, r rune) []uint16
+F Decode (s []uint16) []rune
+F DecodeRune (r1 rune, r2 rune) rune
+F Encode (s []rune) []uint16
+F EncodeRune (r rune) (r1 rune, r2 rune)
+F IsSurrogate (r rune) bool
+F RuneLen (r rune) int
+P utf8 unicode/utf8
+F AppendRune (p []byte, r rune) []byte
+F DecodeLastRune (p []byte) (r rune, size int)
+F DecodeLastRuneInString (s string) (r rune, size int)
+F DecodeRune (p []byte) (r rune, size int)
+F DecodeRuneInString (s string) (r rune, size int)
+F EncodeRune (p []byte, r rune) int
+F FullRune (p []byte) bool
+F FullRuneInString (s string) bool
+C MaxRune
+F RuneCount (p []byte) int
+F RuneCountInString (s string) (n int)
+C RuneError
+F RuneLen (r rune) int
+C RuneSelf
+F RuneStart (b byte) bool
+C UTFMax
+F Valid (p []byte) bool
+F ValidRune (r rune) bool
+F ValidString (s string) bool
+P unique unique
+T Handle struct
+m Value () T
+F Make [T comparable](value T) Handle[T]
+P weak weak
+F Make [T any](ptr *T) Pointer[T]
+T Pointer struct
+m Value () *T

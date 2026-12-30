@@ -52,6 +52,14 @@ android {
     }
 }
 
+// Flutter also turns on Kotlin. Without this block Kotlin follows the Java version of
+// the computer (21, for example) and the build stops, because our Java code uses 17.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
 flutter {
     source = "../.."
 }

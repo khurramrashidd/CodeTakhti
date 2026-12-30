@@ -1,6 +1,13 @@
 // Plain explanations for the mistakes beginners meet most, in English and Hindi. Works offline.
 const E = (langs, re, title, why, fix) => ({ langs, re, title, why, fix });
+import { C_ERRORS } from './errors-c.js';
+import { CPP_ERRORS } from './errors-cpp.js';
+import { JAVA_ERRORS } from './errors-java.js';
+import { TS_ERRORS } from './errors-ts.js';
+import { PHP_ERRORS } from './errors-php.js';
+import { GO_ERRORS } from './errors-go.js';
 const LIST = [
+  ...C_ERRORS, ...CPP_ERRORS, ...JAVA_ERRORS, ...TS_ERRORS, ...PHP_ERRORS, ...GO_ERRORS,
   E('py', /IndentationError.*expected an indented block/i, ['Missing indentation', 'इंडेंटेशन नहीं है'],
     ['The line after `:` must start with spaces, because Python uses spaces to know which lines belong together.', '`:` के बाद वाली लाइन की शुरुआत में स्पेस होने चाहिए, क्योंकि Python स्पेस से ही समझता है कि कौन-सी लाइनें साथ हैं।'],
     ['Put 4 spaces (or tap Tab) at the start of the line below the `:`.', '`:` के नीचे वाली लाइन के शुरू में 4 स्पेस दें (या Tab दबाएँ)।']),
@@ -147,11 +154,16 @@ const LIST = [
 ];
 const OTHER = { title: ['The program stopped with an error', 'प्रोग्राम एरर के साथ रुक गया'], why: ['The last line of the message says what happened, and the line number says where.', 'संदेश की आख़िरी लाइन बताती है कि क्या हुआ, और लाइन नंबर बताता है कि कहाँ।'], fix: ['Go to that line and check the values just before it with `print()`.', 'उस लाइन पर जाएँ और उससे पहले की वैल्यू `print()` से देखें।'] };
 const TIME = { title: ['The program took too long', 'प्रोग्राम ने बहुत समय लिया'], why: ['It was stopped because it did not finish. A loop may never end.', 'यह पूरा नहीं हुआ, इसलिए रोका गया। शायद कोई लूप ख़त्म नहीं होता।'], fix: ['Check that the loop condition becomes false at some point.', 'देखें कि लूप की शर्त कभी ग़लत होती है।'] };
-const strip = (x) => (Array.isArray(x) ? x.map((s) => s.replaceAll('`', '')) : x);
+const strip = (x) => (Array.isArray(x) ? x.map((s) => s.replaceAll('`', '')) : x.replaceAll('`', ''));
 export function explain(err, lang) {
   if (err.type === 'Timeout') return TIME;
   const s = `${err.type}: ${err.msg}`;
-  const m = LIST.find((x) => x.langs === lang && x.re.test(s)) || OTHER;
+  const find = (l) => LIST.find((x) => x.langs === l && x.re.test(s) && !(x.last && l !== lang));
+  let m = find(lang);
+  if (lang === 'cpp' && (!m || m.last)) m = find('c') || m; // C++ shares most mistakes with C
+  if (lang === 'ts' && !m) m = find('js'); // the same mistakes while it runs
+  if (lang === 'php' && !m && err.thrown) m = PHP_ERRORS[PHP_ERRORS.length - 1]; // a class of exceptions made by the person
+  m = m || OTHER;
   return { title: strip(m.title), why: strip(m.why), fix: strip(m.fix), known: m !== OTHER };
 }
 export const ERROR_COUNT = LIST.length;

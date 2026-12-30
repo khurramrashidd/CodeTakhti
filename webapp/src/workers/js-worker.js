@@ -1,19 +1,25 @@
 // Runs a single JavaScript file: console, prompt(), timers and require() of project files.
+import './newer.js';
 import { show as display } from './show.js';
+import { runModules } from './modules.js';
+import { original } from '../lib/srcmap.js';
 const show = (v, d) => display(v, d, undefined, cleanStack);
 let sid = ''; let lineNo = 0; let preset = []; let total = 0;
 const send = (m) => self.postMessage(m);
 const post = self.postMessage.bind(self);
 
 const FILE = 'takhti-file:';
+let maps = {}; // compiled TypeScript: where each line came from
+const PLACE = new RegExp(FILE + '([^:\\s)]+):(\\d+):(\\d+)', 'g');
+const source = (text) => text.replace(PLACE, (m, f, l, c) => { if (!maps[f]) return m; const o = original(maps[f], +l, +c); return `${FILE}${f}:${o.line}:${o.col}`; });
 function cleanStack(e) {
-  const lines = String(e.stack).split('\n');
+  const lines = source(String(e.stack)).split('\n');
   const head = `${e.name}: ${e.message}`;
-  const at = lines.filter((l) => l.includes(FILE)).map((l) => '    ' + l.trim().replaceAll(FILE, '').replace(/^at eval \(/, 'at ('));
+  const at = lines.filter((l) => l.includes(FILE)).map((l) => '    ' + l.trim().replaceAll(FILE, '').replace(/^at eval \(/, 'at (').replace(/^at (async )?Module\./, 'at $1').replace(/^at (async )?(?:Object\.)?execute \((.*)\)$/, 'at $1$2'));
   return [head, ...at.slice(0, 6)].join('\n');
 }
 function where(e) {
-  const m = String(e && e.stack).match(new RegExp(FILE + '([^:\\s)]+):(\\d+)'));
+  const m = source(String(e && e.stack)).match(new RegExp(FILE + '([^:\\s)]+):(\\d+)'));
   return m ? { file: m[1], line: +m[2] } : { file: null, line: null };
 }
 function format(args) {
@@ -120,6 +126,8 @@ function loader(files) {
   };
   return make;
 }
+/** TypeScript writes its modules as System.register([imports], declare). */
+function moduleOf(code, name) { let got; (0, eval)(`(function(System){${code}\n})\n//# sourceURL=${FILE}${name}`)({ register: (wants, declare) => { got = [wants, declare]; } }); return got; }
 const same = (a, b) => {
   if (typeof a === 'number' && typeof b === 'number') return a === b || Math.abs(a - b) < 1e-6 || (Number.isNaN(a) && Number.isNaN(b));
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
@@ -127,7 +135,27 @@ const same = (a, b) => {
   const ka = Object.keys(a); const kb = Object.keys(b);
   return ka.length === kb.length && ka.every((k) => k in b && same(a[k], b[k]));
 };
+const tidy = (s) => s.trim().split('\n').map((l) => l.trimEnd()).join('\n');
+const problem = (e) => ({ type: e && e.name || 'Error', msg: e && e.message || String(e), ...where(e), text: e instanceof Error ? cleanStack(e) : show(e) });
 const JOBS = {
+  modules: ({ mods, entry, stdin }) => new Promise((resolve) => {
+    preset = stdin || []; finished = () => resolve({ error: failure }); maps = Object.fromEntries(Object.entries(mods).filter(([, m]) => m.map).map(([k, m]) => [k, m.map]));
+    try { const { wait } = runModules(mods, entry, moduleOf); if (wait) { pending++; wait.catch(fail).finally(() => { if (pending) pending--; settle(); }); } } catch (e) { fail(e); }
+    settle();
+  }),
+  async moduleTests({ mods, entry, tests, types }) {
+    maps = Object.fromEntries(Object.entries(mods).filter(([, m]) => m.map).map(([k, m]) => [k, m.map])); const results = [];
+    for (let i = 0; i < tests.length; i++) {
+      const t = tests[i]; const r = { ok: false, got: '', error: null }; results.push(r); if (t.types) { r.error = types[i]; r.ok = !r.error; continue; }
+      const lines = []; const old = self.console; const real = self.prompt; const note = (...a) => { lines.push(format(a)); };
+      self.console = { ...old, log: note, info: note, debug: note }; preset = t.stdin ? t.stdin.split('\n') : []; self.prompt = () => (preset.length ? preset.shift() : null);
+      try {
+        const m = runModules(mods, entry, moduleOf); await m.wait;
+        if (t.fn) { const given = structuredClone(t.args); const got = await m.space['__' + t.fn](...given); if (t.keep && !same(given, t.args)) { r.error = { type: 'Changed', msg: 'your function changed the value it was given', file: null, line: null, text: 'your function changed the value it was given' }; continue; } r.got = show(got, 1); r.ok = same(got, t.want); } else { r.got = lines.join('\n').slice(0, 600); r.ok = tidy(lines.join('\n')) === tidy(t.want); }
+      } catch (e) { r.error = problem(e); } finally { self.console = old; self.prompt = real; }
+    }
+    return { error: null, results };
+  },
   run: ({ files, entry, code, stdin }) => new Promise((resolve) => {
     preset = stdin || [];
     finished = () => resolve({ error: failure });
@@ -167,7 +195,7 @@ const JOBS = {
   },
 };
 self.onmessage = async ({ data }) => {
-  sid = data.sid || ''; lineNo = 0; total = 0; failure = null; indent = '';
+  sid = data.sid || ''; lineNo = 0; total = 0; failure = null; indent = ''; maps = {};
   try { post({ type: 'done', id: data.id, value: await JOBS[data.job](data) }); } catch (e) { post({ type: 'done', id: data.id, error: String(e && e.message || e) }); }
 };
 post({ type: 'ready' });

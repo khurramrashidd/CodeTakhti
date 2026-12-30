@@ -5,16 +5,24 @@ import { indentUnit, bracketMatching, foldGutter, foldKeymap, indentOnInput, syn
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippetCompletion, acceptCompletion, startCompletion, completeFromList } from '@codemirror/autocomplete';
 import { search, searchKeymap, openSearchPanel, highlightSelectionMatches, closeSearchPanel, searchPanelOpen } from '@codemirror/search';
 import { python, pythonLanguage } from '@codemirror/lang-python';
-import { javascript, javascriptLanguage } from '@codemirror/lang-javascript';
+import { javascript, javascriptLanguage, typescriptLanguage, tsxLanguage } from '@codemirror/lang-javascript';
 import { html, htmlLanguage } from '@codemirror/lang-html';
 import { css, cssLanguage } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
 import { sql, SQLite } from '@codemirror/lang-sql';
+import { cpp, cppLanguage } from '@codemirror/lang-cpp';
+import { java, javaLanguage } from '@codemirror/lang-java';
+import { php, phpLanguage } from '@codemirror/lang-php';
+import { goLanguage, localCompletionSource } from '@codemirror/lang-go';
 import { unifiedMergeView } from '@codemirror/merge';
 import { tags as T } from '@lezer/highlight';
 import { settings } from './lib/store.js';
 import { SNIPPETS } from './content/snippets.js';
+import { LANGS } from './langs.js';
+import { typedTools } from './typed.js';
+import { phpWords, opensList } from './phpwords.js';
+import { goWords, opensGo } from './gowords.js';
 
 const colors = syntaxHighlighting(HighlightStyle.define([
   { tag: [T.keyword, T.modifier, T.operatorKeyword, T.controlKeyword], color: 'var(--c-key)', fontWeight: '700' },
@@ -56,22 +64,27 @@ const marks = StateField.define({
 });
 
 const list = (kind) => completeFromList(SNIPPETS[kind].map(([label, body, detail]) => snippetCompletion(body, { label, detail, type: 'keyword', boost: 2 })));
-const sources = [pythonLanguage.data.of({ autocomplete: list('py') }), javascriptLanguage.data.of({ autocomplete: list('js') }), htmlLanguage.data.of({ autocomplete: list('html') }), cssLanguage.data.of({ autocomplete: list('css') })];
+const sources = (lang) => [pythonLanguage.data.of({ autocomplete: list('py') }), lang === 'ts' ? [] : javascriptLanguage.data.of({ autocomplete: list('js') }), htmlLanguage.data.of({ autocomplete: list('html') }), cssLanguage.data.of({ autocomplete: list('css') })];
+const cLike = (kind) => [cpp(), cppLanguage.data.of({ autocomplete: list(kind) })];
 export function langOf(path) {
   const e = (path.split('.').pop() || '').toLowerCase();
-  if (e === 'py') return 'py';
-  if (['js', 'mjs', 'jsx', 'ts', 'tsx'].includes(e)) return 'js';
-  if (e === 'html' || e === 'htm' || e === 'xml' || e === 'svg') return 'html';
+  for (const k in LANGS) if (LANGS[k].ext.includes(e)) return k;
+  if (e === 'html' || e === 'htm' || e === 'xml' || e === 'svg' || e === 'tmpl' || e === 'gohtml') return 'html';
   return { css: 'css', json: 'json', md: 'md', sql: 'sql' }[e] || 'txt';
 }
-export const LANG_NAME = { py: 'Python', js: 'JavaScript', html: 'HTML', css: 'CSS', json: 'JSON', md: 'Markdown', sql: 'SQL', txt: 'Text' };
-const MODES = { py: () => python(), js: (p) => javascript({ jsx: /x$/i.test(p), typescript: /\.tsx?$/i.test(p) }), html: () => html(), css: () => css(), json: () => json(), md: () => markdown(), sql: () => sql({ dialect: SQLite, upperCaseKeywords: true }), txt: () => [] };
+export const LANG_NAME = { ...Object.fromEntries(Object.entries(LANGS).map(([k, l]) => [k, l.name])), html: 'HTML', css: 'CSS', json: 'JSON', md: 'Markdown', sql: 'SQL', txt: 'Text' };
+/** TypeScript and JavaScript share their language data, so this also reaches both. cx: see typed.js */
+function typed(path, cx) {
+  const jsx = /x$/i.test(path); const own = typescriptLanguage.data.of({ autocomplete: list('ts') }); const help = cx && typedTools(cx);
+  return help && help.source ? [jsx ? tsxLanguage : typescriptLanguage, own, typescriptLanguage.data.of({ autocomplete: help.source }), help.extensions] : [javascript({ jsx, typescript: true }), own];
+}
+const MODES = { py: () => python(), c: () => cLike('c'), cpp: () => cLike('cpp'), java: () => [java(), javaLanguage.data.of({ autocomplete: list('java') })], go: () => [goLanguage, goLanguage.data.of({ autocomplete: list('go') }), goLanguage.data.of({ autocomplete: goWords }), goLanguage.data.of({ autocomplete: localCompletionSource }), EditorView.updateListener.of(opensGo)], php: () => [php(), phpLanguage.data.of({ autocomplete: list('php') }), phpLanguage.data.of({ autocomplete: phpWords }), EditorView.updateListener.of(opensList)], js: (p) => javascript({ jsx: /x$/i.test(p) }), ts: (p, cx) => typed(p, cx), html: () => html(), css: () => css(), json: () => json(), md: () => markdown(), sql: () => sql({ dialect: SQLite, upperCaseKeywords: true }), txt: () => [] };
 
 const words = new Compartment(); const wrapC = new Compartment(); const tabs = new Compartment(); const only = new Compartment(); const diff = new Compartment();
 const suggestion = () => (settings.suggest ? autocompletion({ activateOnTyping: !settings.low, icons: false, maxRenderedOptions: 30 }) : autocompletion({ activateOnTyping: false, icons: false }));
-const unit = (lang) => ' '.repeat(['html', 'css', 'js', 'json'].includes(lang) ? Math.min(settings.tabSize, 2) : settings.tabSize);
+const unit = (lang) => (lang === 'go' ? '\t' : ' '.repeat(['html', 'css', 'js', 'ts', 'json'].includes(lang) ? Math.min(settings.tabSize, 2) : settings.tabSize)); // Go is always written with tabs
 
-export function makeState(text, path, { onEdit, onMove, readOnly, keys = [], label } = {}) {
+export function makeState(text, path, { onEdit, onMove, readOnly, keys = [], label, typed: cx } = {}) {
   const lang = langOf(path);
   return EditorState.create({
     doc: text,
@@ -80,7 +93,7 @@ export function makeState(text, path, { onEdit, onMove, readOnly, keys = [], lab
       lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter({ openText: '▾', closedText: '▸' }), drawSelection(), dropCursor(),
       EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), rectangularSelection(), highlightActiveLine(), highlightSelectionMatches(),
       words.of(suggestion()), wrapC.of(settings.wrap ? EditorView.lineWrapping : []), tabs.of([indentUnit.of(unit(lang)), EditorState.tabSize.of(settings.tabSize)]), only.of(EditorState.readOnly.of(!!readOnly)), diff.of([]),
-      search({ top: true }), MODES[lang](path), sources, colors, theme, marks,
+      search({ top: true }), MODES[lang](path, cx), sources(lang), colors, theme, marks,
       keymap.of([{ key: 'Tab', run: acceptCompletion }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
       EditorView.contentAttributes.of({ 'aria-label': label || path, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-gramm': 'false' }),
       EditorView.updateListener.of((u) => { if (u.docChanged && onEdit) onEdit(u); else if (u.selectionSet && onMove) onMove(); }),

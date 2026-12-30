@@ -1,6 +1,12 @@
-// 40 practice problems. Tests are [arguments, expected]; the first two are shown, the rest are hidden.
+// Practice problems for Python and JavaScript (the other languages have their own files). Tests are [arguments, expected]; the first two are shown, the rest are hidden.
 // "io" problems read with input() and are compared by what they print.
 const P = (id, lang, lv, t, d, hint, start, sol, fn, tests) => ({ id, lang, lv, t, d, hint, start, sol, tests: tests.map((x) => (fn ? { fn, args: x[0], want: x[1] } : { stdin: x[0], want: x[1] })) });
+import { C_PROBLEMS } from './problems-c.js';
+import { CPP_PROBLEMS } from './problems-cpp.js';
+import { JAVA_PROBLEMS } from './problems-java.js';
+import { TS_PROBLEMS } from './problems-ts.js';
+import { GO_PROBLEMS } from './problems-go.js';
+import { PHP_PROBLEMS } from './problems-php.js';
 export const PROBLEMS = [
 P('p01', 'py', 1, ['Add two numbers', 'दो नंबर जोड़ें'], ['Complete `add(a, b)` so that it returns the sum of the two numbers.', '`add(a, b)` पूरा करें ताकि वह दोनों नंबर का जोड़ return करे।'], ['Use `return`, not `print`.', '`print` नहीं, `return` लिखें।'],
   'def add(a, b):\n    pass\n', 'def add(a, b):\n    return a + b\n', 'add', [[[2, 3], 5], [[10, -4], 6], [[0, 0], 0], [[1.5, 2.5], 4], [[-7, -8], -15]]),
@@ -82,5 +88,6 @@ P('j13', 'js', 3, ['Group by city', 'शहर से समूह'], ['Each per
   'function groupByCity(people) {\n\n}\n', 'function groupByCity(people) {\n  const out = {};\n  for (const p of people) (out[p.city] = out[p.city] || []).push(p.name);\n  return out;\n}\n', 'groupByCity', [[[[{ name: 'A', city: 'Pune' }, { name: 'B', city: 'Delhi' }, { name: 'C', city: 'Pune' }]], { Pune: ['A', 'C'], Delhi: ['B'] }], [[[{ name: 'Z', city: 'Goa' }]], { Goa: ['Z'] }], [[[]], {}]]),
 P('j14', 'js', 3, ['Roman numerals', 'रोमन अंक'], ['Return the Roman numeral for `n` (1 to 3999): 9 is `"IX"`, 58 is `"LVIII"`.', '`n` (1 से 3999) का रोमन अंक return करें: 9 है `"IX"`, 58 है `"LVIII"`।'], ['List the values from big to small, including 900, 400, 90, 40, 9 and 4.', 'वैल्यू को बड़े से छोटे क्रम में लिखें, 900, 400, 90, 40, 9 और 4 भी।'],
   'function toRoman(n) {\n\n}\n', 'function toRoman(n) {\n  const v = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];\n  const s = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"];\n  let out = "";\n  v.forEach((x, i) => {\n    while (n >= x) {\n      out += s[i];\n      n -= x;\n    }\n  });\n  return out;\n}\n', 'toRoman', [[[9], 'IX'], [[58], 'LVIII'], [[1], 'I'], [[1994], 'MCMXCIV'], [[3999], 'MMMCMXCIX'], [[40], 'XL']]),
+...C_PROBLEMS, ...CPP_PROBLEMS, ...JAVA_PROBLEMS, ...TS_PROBLEMS, ...GO_PROBLEMS, ...PHP_PROBLEMS,
 ];
 export const LEVELS = { 1: ['Easy', 'आसान'], 2: ['Medium', 'मध्यम'], 3: ['Hard', 'कठिन'] };
