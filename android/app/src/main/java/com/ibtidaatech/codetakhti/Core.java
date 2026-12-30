@@ -24,6 +24,7 @@ final class Core {
     final FileStore files;
     final StdinHub stdin;
     final NetClient net;
+    final SiteServer site;
     private final Secrets secrets;
     private final Base64 base64;
 
@@ -33,6 +34,7 @@ final class Core {
         this.secrets = secrets;
         this.base64 = base64;
         this.net = new NetClient(secrets);
+        this.site = new SiteServer(files, base64);
     }
 
     Object call(String method, JSONObject a) throws IOException, JSONException {
@@ -69,6 +71,14 @@ final class Core {
                 return true;
             case "stdin.cancel":
                 stdin.cancel(a.getString("sid"));
+                return true;
+            case "site.start":
+                return site.start(a.getString("project"), a.getString("name"), a.getString("kind"));
+            case "site.answer":
+                site.answer(a);
+                return true;
+            case "site.changed":
+                site.changed();
                 return true;
             case "http": {
                 NetClient.Result r = net.send(a.optString("method", "GET"), a.getString("url"),

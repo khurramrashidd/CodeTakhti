@@ -2,6 +2,7 @@
 const E = (re, title, why, fix) => ({ langs: 'java', re, title, why, fix });
 const L = (...a) => ({ ...E(...a), last: true }); // used when nothing else fits
 export const JAVA_ERRORS = [
+  E(/OldVersion/, 'Too new for the chosen version', 'This project is set to an older version of Java, and that version does not know this yet.', 'Write it the older way, or choose a newer version with Tools, Choose the version.'),
   // ---- signs and brackets ----
   E(/';' expected/i, 'A semicolon is missing', 'Every statement in Java ends with `;`. The compiler notices it at the place where the statement should have ended.', 'Add `;` at the end of this line.'),
   E(/unclosed string literal/i, 'A quote is missing', 'Text must begin and end with a double quote on the same line.', 'Add the closing `"` at the end of the text.'),
@@ -20,8 +21,9 @@ export const JAVA_ERRORS = [
   E(/not a statement/i, 'This does nothing', 'A line must do something: store a value, call a method, or begin with a word such as `if`.', 'Did you mean `x = 5;` or `x++;`?'),
   // ---- names ----
   E(/package system does not exist/i, 'System has a capital S', 'Capital and small letters count as different in Java.', 'Write `System.out.println(...)`.'),
-  E(/package (javax\.swing|java\.awt|java\.applet)\S* does not exist/i, 'Windows do not work here', 'Swing, AWT and applets need a computer with a desktop. CodeTakhti runs programs in the console.', 'Use `Scanner` and `System.out` instead. The class behind the window can stay the same.'),
-  E(/package (java\.sql|java\.net|java\.rmi|javax)\S* does not exist/i, 'This part of Java is not in the app', 'Databases, networks and servers cannot be used by programs on the phone.', 'Try the rest of the program without it. For SQL, open the SQL practice project.'),
+  E(/package (javax\.swing|java\.awt)\S* does not exist|cannot find symbol.*class (J[A-Z]\w+|\w*Layout|\w*Border)\b/i, 'This window class is not in the app', 'The usual Swing and AWT classes work here, but not all of them.', 'Look at Tools, Swing windows for the list. On a computer the program works.'),
+  E(/package java\.applet\S* does not exist/i, 'Applets are gone', 'Browsers do not run applets any more, and new versions of Java leave them out.', 'Use a `JFrame` with a `JPanel` instead.'),
+  E(/package (java\.net|java\.rmi|javax)\S* does not exist/i, 'This part of Java is not in the app', 'Networks and servers cannot be used by Java programs on the phone.', 'Try the rest of the program without it.'),
   E(/package \S+ does not exist/i, 'This package was not found', 'The name in `import` is misspelled, or the file is not in the folder with that name.', 'Check the spelling. `package shop.model;` belongs in the folder `shop/model`.'),
   E(/cannot find symbol.*class (Scanner|List|ArrayList|LinkedList|Map|HashMap|TreeMap|LinkedHashMap|Set|HashSet|TreeSet|Arrays|Collections|Random|Stack|Queue|Deque|ArrayDeque|PriorityQueue|Iterator|Optional|Comparator|Date|StringTokenizer)\b|cannot find symbol.*variable (Arrays|Collections|Objects|Map|List|Set)\b/i, 'An import is missing', 'This class is in the package `java.util`, and the file does not import it.', 'Add `import java.util.*;` at the top of the file.'),
   E(/cannot find symbol.*class (File|FileReader|FileWriter|BufferedReader|BufferedWriter|PrintWriter|InputStreamReader|IOException|FileNotFoundException|InputStream|OutputStream|FileInputStream|FileOutputStream|Serializable)\b/i, 'An import is missing', 'Classes for files and streams are in the package `java.io`.', 'Add `import java.io.*;` at the top of the file.'),

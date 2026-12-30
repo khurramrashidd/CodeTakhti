@@ -29,6 +29,8 @@ func main() {
 		link.Main()
 	case "format":
 		tidy(os.Args[1], os.Args[2])
+	case "steps", "cover":
+		record(tool, os.Args[1:])
 	}
 }
 

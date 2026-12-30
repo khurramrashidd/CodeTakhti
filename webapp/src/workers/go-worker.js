@@ -1,9 +1,10 @@
 // Go on the phone: the real compiler and linker of Go build the program, which then runs here.
 import { ZSTDDecoder } from 'zstddec';
-import { runProgram, judge, asker, Halt } from './program.js';
+import { runProgram, judge, asker, halt, Halt } from './program.js';
 import { flat, tree } from './files.js';
 import { Builder } from './go/build.js';
 import { goSystem } from './go/host.js';
+import { Recorder } from './go/trace.js';
 
 const send = (m, t) => self.postMessage(m, t || []);
 let builder = null; let wake; const awake = new Promise((r) => { wake = r; }); let sid = ''; let zip = null; let warm = null; const usr = new Map();
@@ -29,12 +30,12 @@ function crash(text, own) {
 }
 /** Calls that go too deep end the program from outside. The names of the functions are still known. */
 function deep(e, own) { const f = /\bmain\.([\w.()*]+)/.exec(e.stack || ''); const name = f ? f[1].replace(/^_+(\w+?)_+\./, '$1.') : ''; const last = name.split('.').pop(); let place = null; for (const [path, text] of own) { const i = last ? text.search(new RegExp(`^func\\s+(\\([^)]*\\)\\s*)?${last}\\s*[([]`, 'm')) : -1; if (i >= 0) { place = { file: path, line: text.slice(0, i).split('\n').length }; break; } } return { type: 'Fatal', msg: 'stack overflow', file: null, line: null, ...place, text: `fatal error: stack overflow${name ? `: ${name} calls itself too often` : ''}` }; }
-async function run(module, disk, { line, send: out, env = [], args = [], server, wait, reply, saved, extra }) {
+async function run(module, disk, { line, send: out, env = [], args = [], server, wait, reply, saved, extra, rec }) {
   const own = new Map([...flat(disk.project)].filter(([n]) => n.endsWith('.go')).map(([n, b]) => [n, new TextDecoder().decode(b)])); for (const f of extra || []) own.set(f.path, f.text); let held = ''; let bad = false; let tail = '';
   const r = await runProgram(module, {
     disk, line, args: ['program', ...args], env: ['PWD=/project', 'TZ=' + zone, 'HOME=/project', 'TMPDIR=/tmp', ...env],
     send: (k, t) => { if (k !== 'err') { tail = (tail + t).slice(-4000); out(k, t); return; } if (bad) { held += t; return; } const at = t.search(BAD); if (at < 0) { out('err', tidy(t)); return; } if (at) out('err', tidy(t.slice(0, at))); bad = true; held = t.slice(at); },
-    tune: (w, io) => goSystem(w, { ...io, server, usr, wait: wait || ((ms) => { if (ms > 0) nap(ms); return null; }), reply: reply || (() => {}), saved: saved || (() => {}) }),
+    tune: (w, io) => goSystem(w, { ...io, server, usr, wait: wait || ((ms) => { if (ms > 0) nap(ms); return null; }), reply: reply || (() => {}), saved: saved || (() => {}), told: rec ? (text, printed) => { if (rec.line(text, printed)) { io.flush(); halt({ type: 'StepLimit', msg: 'only the first 2000 steps were recorded', text: '', line: null }); } } : null }),
   });
   const files = (r.files || []); let error = null; if (r.trap) error = r.trap instanceof Halt ? r.trap.error : /call stack/i.test(r.trap.message) ? deep(r.trap, own) : { type: 'Crash', msg: r.trap.message, line: null, text: 'the program stopped: ' + r.trap.message }; else if (bad && r.exit) error = crash(held, own); else if (held) out('err', tidy(held));
   const odd = /%!(?:[a-zA-Z%]?\([^)\n]*\)?|\(EXTRA[^\n]*)/.exec(tail); return { error, exit: r.exit, files, warnings: odd ? [{ type: 'Printf', msg: odd[0].slice(0, 120), line: null, file: null }] : [] };
@@ -57,11 +58,19 @@ const same = (a, b) => {
 };
 
 const JOBS = {
-  async run({ files, entry, code, stdin, server }) {
-    send({ type: 'status', text: 'compiling' }); const all = [...(files || []).filter((f) => f.path !== entry), { path: entry, text: code }]; const made = await builder.build({ entry, files: all }); if (made.error) return { error: made.error, warnings: [], files: [] };
-    send({ type: 'status', text: 'running' }); const preset = stdin ? [...stdin] : []; const line = asker(send, sid); const test = /_test\.go$/.test(entry); let n = 0; const net = sid + '-net';
-    const wait = !server ? null : (ms) => { if (!sid) { if (ms > 0) nap(ms); return null; } const x = new XMLHttpRequest(); x.open('GET', `/__stdin?sid=${net}&n=${n}&w=${ms}&t=${Math.random()}`, false); x.send(); const c = x.responseText[0]; if (c !== 'D') return null; n++; const m = JSON.parse(x.responseText.slice(1)); return { id: m.id, bytes: fromB64(m.data) }; };
-    const r = await run(made.module, { project: tree(all), tmp: new Map() }, { server, wait, reply: (a) => send({ type: 'reply', ...a }), saved: (list) => send({ type: 'files', files: list }), args: test ? ['-test.v=true'] : [], line: () => { if (preset.length) { const l = preset.shift(); send({ type: 'echo', text: l }); return l; } return line(); }, send: (type, text) => send({ type, text }) }); if (test && !r.error && r.exit) r.failed = true; return r;
+  async run({ files, entry, code, stdin, server, trace }) {
+    send({ type: 'status', text: 'compiling' }); const all = [...(files || []).filter((f) => f.path !== entry), { path: entry, text: code }]; const made = await builder.build({ entry, files: all, record: trace ? 'steps' : undefined }); if (made.error) return { error: made.error, warnings: [], files: [] };
+    send({ type: 'status', text: 'running' }); let shown = ''; const preset = stdin ? [...stdin] : []; const line = asker(send, sid); const test = /_test\.go$/.test(entry); let n = 0; const net = sid + '-net';
+    const rec = trace ? new Recorder(made.table) : null; const wait = !server ? null : (ms) => { if (!sid) { if (ms > 0) nap(ms); return null; } const x = new XMLHttpRequest(); x.open('GET', `/__stdin?sid=${net}&n=${n}&w=${ms}&t=${Math.random()}`, false); x.send(); const c = x.responseText[0]; if (c !== 'D') return null; n++; const m = JSON.parse(x.responseText.slice(1)); return { id: m.id, bytes: fromB64(m.data) }; };
+    const r = await run(made.module, { project: tree(all), tmp: new Map() }, { server, wait, rec, reply: (a) => send({ type: 'reply', ...a }), saved: (list) => send({ type: 'files', files: list }), args: test ? ['-test.v=true'] : [], line: () => { if (preset.length) { const l = preset.shift(); send({ type: 'echo', text: l }); return l; } return line(); }, send: (type, text) => { if (rec && type === 'out') shown += text; send({ type, text }); } }); if (test && !r.error && r.exit) r.failed = true; return rec ? { ...r, steps: rec.steps, nodes: rec.nodes, lanes: rec.lanes(), text: shown } : r;
+  },
+  /** Runs the tests and says which statements were reached. */
+  async cover({ files, entry, code }) {
+    const all = [...(files || []).filter((f) => f.path !== entry), { path: entry, text: code }]; const made = await builder.build({ entry, files: all, record: 'cover' }); if (made.error) return { error: made.error }; const rec = new Recorder(made.table); let out = ''; const r = await run(made.module, { project: tree(all), tmp: new Map() }, { rec, args: ['-test.v=true'], line: () => null, send: (k, t) => { out += t; } }); return { error: r.error, failed: !!r.exit, out, files: made.table.files, places: made.table.at.map((p, i) => ({ f: p.f, l: p.l, to: p.to, ok: rec.covered.has(i) })) };
+  },
+  /** Runs the benchmarks of a file. */
+  async bench({ files, entry, code, time }) {
+    const all = [...(files || []).filter((f) => f.path !== entry), { path: entry, text: code }]; const made = await builder.build({ entry, files: all, bench: true }); if (made.error) return { error: made.error }; let out = ''; const r = await run(made.module, { project: tree(all), tmp: new Map() }, { args: ['-test.bench=.', '-test.run=^$', `-test.benchtime=${time || '300ms'}`, '-test.benchmem'], line: () => null, send: (k, t) => { out += t; send({ type: 'out', text: t }); } }); return { error: r.error, failed: !!r.exit, out };
   },
   async tests({ code, tests }) {
     let text = code; let more = 0; if (!/^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*package\s/.test(text)) { text = HEAD + text; more = 2; } const back = (e) => (e && more && e.line ? { ...e, line: Math.max(1, e.line - more) } : e); const fn = (tests.find((t) => t.fn) || {}).fn; const files = [{ path: 'solution.go', text }]; let extra;

@@ -20,8 +20,9 @@ class Conn extends Fd {
  * wait(ms): sleeps, and gives the next request of the preview if one comes. reply(answer): to the preview.
  * saved(files): a server never ends by itself, so its files are handed over whenever it has nothing to do.
  */
-export function goSystem(w, { memory, flush, changes, wait, reply, saved, server, usr }) {
-  const sys = w.wasiImport; const fds = w.fds; const listener = server ? new Listener() : null; if (server) fds[4] = listener; let looked = 0; let touched = false;
+export function goSystem(w, { memory, flush, changes, wait, reply, saved, server, usr, told }) {
+  const sys = w.wasiImport; if (told) { const write = sys.fd_write; const dec = new TextDecoder(); let printed = 0; sys.fd_write = (fd, p, n, count) => { if (fd !== 99 && fd !== 1) return write(fd, p, n, count); const v = new DataView(memory()); let all = 0; for (let i = 0; i < n; i++) { const at = v.getUint32(p + 8 * i, true); const len = v.getUint32(p + 8 * i + 4, true); all += len; const b = new Uint8Array(memory(), at, len); if (fd === 99) told(new TextDecoder().decode(b.slice()), printed); else printed += dec.decode(b.slice(), { stream: true }).length; } if (fd === 1) return write(fd, p, n, count); v.setUint32(count, all, true); return 0; }; }
+  const fds = w.fds; const listener = server ? new Listener() : null; if (server) fds[4] = listener; let looked = 0; let touched = false;
   if (server) for (const n of ['path_open', 'path_unlink_file', 'path_remove_directory', 'path_rename', 'fd_write', 'fd_pwrite', 'fd_filestat_set_size']) { const f = sys[n]; sys[n] = (...x) => { if (n[0] === 'p' ? n !== 'path_open' || x[4] & 9 : fds[x[0]] instanceof OpenFile) touched = true; return f(...x); }; }
   const keep = () => { touched = false; const list = changes(); if (list.length) saved(list); };
   const take = (ms) => { if (touched && ms > 0) keep(); const r = wait(ms); looked = performance.now(); if (r && listener) listener.queue.push(r); };

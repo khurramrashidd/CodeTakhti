@@ -1,0 +1,46 @@
+<?php
+// The step by step view and the array viewer for PHP. The app puts calls of these functions into a copy of
+// the person's files (src/see/phptrace.js). Every report goes out as one line of JSON.
+namespace ct;
+
+final class Steps {
+    public static array $calls = []; public static int $count = 0; public static bool $busy = false; public static $door; public static array $refs = []; public static array $nodes = []; public static array $queue = []; public static int $dumped = 0;
+    private const HIDE = ['GLOBALS' => 1, '_GET' => 1, '_POST' => 1, '_COOKIE' => 1, '_FILES' => 1, '_SERVER' => 1, '_ENV' => 1, '_REQUEST' => 1, '_SESSION' => 1, 'argc' => 1, 'argv' => 1, '__ct' => 1, '__ct_f' => 1];
+    public static function put(array $x): void { \fwrite(self::$door, \json_encode($x, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n"); }
+    public static function text(string $s): string { $s = \strlen($s) > 240 ? \mb_strcut($s, 0, 240) : $s; $c = \mb_strlen($s) > 60 ? \mb_substr($s, 0, 57) . '...' : $s; return '"' . \addcslashes($c, "\n\t\r\"\\\0..\x08\x0b\x0c\x0e..\x1f") . '"'; }
+    public static function plain(mixed $v): ?string {
+        if ($v === null) return 'null'; if (\is_bool($v)) return $v ? 'true' : 'false'; if (\is_int($v)) return (string) $v; if (\is_float($v)) return \is_finite($v) && $v == \floor($v) && \abs($v) < 1e15 ? \number_format($v, 1, '.', '') : (string) $v; if (\is_string($v)) return self::text($v); if (\is_array($v)) return null; if (!\is_object($v)) return \get_resource_type($v) === 'Unknown' ? 'closed' : 'resource (' . \get_resource_type($v) . ')';
+        if ($v instanceof \Closure) return 'function'; if ($v instanceof \UnitEnum) return $v::class . '::' . $v->name; if ($v instanceof \DateTimeInterface) return $v::class . ' ' . $v->format('Y-m-d H:i:s'); if ($v instanceof \Throwable && (new \ReflectionClass($v))->isInternal()) return $v::class . ' ' . self::text($v->getMessage()); if ($v instanceof \Generator) return 'Generator'; $c = new \ReflectionClass($v); if ($c->isInternal() && !($v instanceof \stdClass) && !($v instanceof \ArrayObject) && !($v instanceof \SplDoublyLinkedList) && !($v instanceof \SplObjectStorage) && !($v instanceof \SplHeap) && !($v instanceof \SplPriorityQueue)) return $v::class; if ($v instanceof \mysqli || $v instanceof \PDO || \str_starts_with($v::class, 'mysqli')) return $v::class . ($v instanceof \mysqli_result ? " with $v->num_rows rows" : ''); return null;
+    }
+    public static function type(mixed $v): string { return \is_object($v) ? ($v instanceof \Closure ? 'Closure' : $v::class) : (\is_array($v) ? 'array(' . \count($v) . ')' : \get_debug_type($v)); }
+    /** A text, or a link to a box. place: a name that stays the same from step to step. */
+    private static function val(mixed $v, string $place): string|array { $s = self::plain($v); if ($s !== null) return $s; $id = \is_object($v) ? 'o' . \spl_object_id($v) : $place; if (!isset(self::$nodes[$id]) && \count(self::$queue) < 120) { self::$nodes[$id] = 1; self::$queue[] = [$id, $v]; } return [$id]; }
+    private static function props(object $v): array { if ($v instanceof \ArrayObject) return ['storage' => $v->getArrayCopy()]; if ($v instanceof \SplDoublyLinkedList || $v instanceof \SplObjectStorage) { $o = []; foreach (clone $v as $x) $o[] = $x; return $o; } if ($v instanceof \SplHeap || $v instanceof \SplPriorityQueue) { $o = []; foreach (clone $v as $x) $o[] = $x; return $o; } $o = []; foreach ((array) $v as $k => $x) { $k = (string) $k; $i = \strrpos($k, "\0"); $o[$i === false ? $k : \substr($k, $i + 1)] = $x; } return $o; }
+    private static function vars(array $vars, string $place): array {
+        $o = []; foreach ($vars as $k => $v) { if (isset(self::HIDE[$k]) || \str_starts_with((string) $k, '__ct')) continue; $own = \count($o) < 40; if (!$own) break; $r = \ReflectionReference::fromArrayElement($vars, $k); if ($r) { $id = $r->getId(); $n = self::$refs[$id] ??= 'r' . (\count(self::$refs) + 1); if (\is_object($v) || self::plain($v) !== null && !\is_array($v)) { if (!isset(self::$nodes[$n])) { self::$nodes[$n] = 1; self::$queue[] = [$n, $v, true]; } $o[] = [(string) $k, self::type($v), [$n]]; continue; } $o[] = [(string) $k, self::type($v), self::val($v, $n)]; continue; } $o[] = [(string) $k, self::type($v), self::val($v, "$place:$k")]; } return $o;
+    }
+    public static function report(int $at, string $kind, ?string $ret = null): void {
+        if (self::$busy) return; self::$busy = true; if (++self::$count > 2000) { self::put(['over' => 1]); return; } self::$nodes = []; self::$queue = []; $f = []; foreach (\array_slice(self::$calls, 0, 1) + \array_slice(self::$calls, -30, null, true) as $i => $c) { $v = $c->vars; if ($c->self) $v = ['this' => $c->self] + $v; $f[] = [$c->fn, self::vars($v, "$i")]; }
+        $n = []; for ($i = 0; $i < \count(self::$queue); $i++) { [$id, $v] = self::$queue[$i]; if (isset(self::$queue[$i][2])) { $n[$id] = ['k' => 'val', 't' => 'shared', 'it' => [self::val($v, $id . ':v')]]; continue; } if (\is_array($v) && \array_is_list($v)) { $it = []; foreach (\array_slice($v, 0, 40) as $k => $x) $it[] = self::val($x, "$id:$k"); $n[$id] = ['k' => 'seq', 't' => 'array', 'n' => \count($v), 'it' => $it]; continue; } $it = []; $all = \is_array($v) ? $v : self::props($v); foreach (\array_slice($all, 0, 40, true) as $k => $x) $it[] = [\is_array($v) ? (\is_int($k) ? (string) $k : self::text($k)) : (string) $k, self::val($x, "$id:$k")]; $n[$id] = ['k' => \is_array($v) ? 'map' : 'obj', 't' => \is_array($v) ? 'array' : $v::class, 'n' => \is_array($v) ? \count($v) : null, 'it' => $it]; }
+        self::put(['l' => $at, 'k' => $kind, 'f' => $f, 'n' => (object) $n, 'r' => $ret]); self::$busy = false;
+    }
+    /** For the array viewer: everything inside, up to a limit. */
+    public static function tree(mixed $v, int $deep, int &$room, array $seen = []): mixed {
+        $s = \is_string($v) ? null : self::plain($v); if (\is_string($v)) return \strlen($v) > 2000 ? ['s' => \mb_strcut($v, 0, 2000), 'more' => \strlen($v)] : ['s' => $v]; if ($s !== null) return ['v' => $s, 't' => \get_debug_type($v)]; if (\is_object($v)) { if (isset($seen[$i = \spl_object_id($v)])) return ['v' => $v::class . ' (shown above)', 't' => 'object']; $seen[$i] = 1; } $all = \is_array($v) ? $v : self::props($v); $o = ['t' => \is_array($v) ? 'array' : $v::class, 'n' => \count($all), 'list' => \is_array($v) && \array_is_list($v), 'obj' => \is_object($v)]; if ($deep > 14 || $room <= 0) return $o + ['cut' => 1]; $it = []; foreach ($all as $k => $x) { if (--$room < 0 || \count($it) >= 500) { $o['cut'] = 1; break; } $it[] = [$k, self::tree($x, $deep + 1, $room, $seen)]; } $o['it'] = $it; return $o;
+    }
+    public static function look(int $at, array $vars, string $kind): void { if (self::$busy || ++self::$dumped > 60) return; self::$busy = true; $o = []; $room = 6000; foreach ($vars as $k => $v) if (\is_int($k) || !isset(self::HIDE[$k]) || ($kind === 'end' && $k === '_SESSION' && $v)) { if (\str_starts_with((string) $k, '__ct')) continue; $o[] = [$k, self::tree($v, 0, $room)]; } self::put(['look' => $kind, 'l' => $at, 'v' => $o]); self::$busy = false; }
+}
+final class Call { public array $vars = []; public ?string $ret = null; public bool $seen = false; public int $at = 0; public function __construct(public string $fn, public ?object $self) {} }
+/** Lives as long as the call. When it goes, the function has ended. */
+final class Leave { public function __construct(public Call $c) {} public function __destruct() { if (Steps::$busy) return; top($this->c); if ($this->c->seen) Steps::report($this->c->at, 'r', $this->c->ret); \array_pop(Steps::$calls); } }
+/** Makes a call the one on top. A generator that goes on comes back this way. */
+function top(Call $c): void { $i = \array_search($c, Steps::$calls, true); if ($i === false) Steps::$calls[] = $c; elseif ($i < \count(Steps::$calls) - 1) Steps::$calls = \array_slice(Steps::$calls, 0, $i + 1); }
+
+function enter(string $fn, array $vars, ?object $self): Leave { $c = new Call($fn, $self); $c->vars = $vars; if (!Steps::$busy) { if (!Steps::$calls) Steps::$calls[] = new Call('main', null); Steps::$calls[] = $c; } return new Leave($c); }
+function at(int $id, array $vars): string { $l = $vars['__ct'] ?? null; unset($vars['__ct']); if (Steps::$busy) return ''; if (!Steps::$calls) Steps::$calls[] = new Call('main', null); $c = $l instanceof Leave ? $l->c : Steps::$calls[0]; $l = null; top($c); $c->vars = $vars; $c->at = $id; $k = $c->seen ? 'l' : 'c'; $c->seen = true; Steps::report($id, $k); return ''; }
+function out(mixed $v): mixed { if (Steps::$calls && !Steps::$busy && \count(Steps::$calls) > 1) \end(Steps::$calls)->ret = Steps::plain($v) ?? (\is_array($v) ? 'array with ' . \count($v) . ' values' : $v::class); return $v; }
+/** Stands for var_dump and print_r. */
+function show(int $id, string $how, mixed ...$v): mixed { Steps::look($id, $v, $how); if ($how === 'var_dump') { \var_dump(...$v); return null; } return \print_r(...$v); }
+
+Steps::$door = \fopen('/tmp/ct.steps', 'w');
+\register_shutdown_function(static function () { if (\getenv('CT_LOOK')) Steps::look(-1, $GLOBALS, 'end'); });

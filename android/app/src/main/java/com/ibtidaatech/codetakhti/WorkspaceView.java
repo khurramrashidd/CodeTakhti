@@ -1,6 +1,7 @@
 package com.ibtidaatech.codetakhti;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -40,11 +41,12 @@ final class WorkspaceView implements PlatformView {
      */
     private final String pass = UUID.randomUUID().toString();
     private volatile boolean disposed;
+    private boolean awake;
 
     @SuppressLint("SetJavaScriptEnabled")
     WorkspaceView(TakhtiActivity activity) {
         this.activity = activity;
-        web = new WebView(activity);
+        web = new Web(activity);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
@@ -66,6 +68,25 @@ final class WorkspaceView implements PlatformView {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.loadUrl(AssetRouter.APP_ORIGIN + "/");
+    }
+
+    /**
+     * A web view that is not seen gets slow timers and may be paused. While Chrome shows a
+     * page that is made here (PHP or Go), this one keeps working as if it were seen.
+     */
+    private final class Web extends WebView {
+        Web(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(awake ? View.VISIBLE : visibility);
+        }
+    }
+
+    void keepAwake(boolean on) {
+        awake = on;
     }
 
     @Override

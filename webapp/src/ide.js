@@ -1,5 +1,5 @@
 // The coding screen: files, tabs, editor, output, preview, steps and tools.
-import { h, icon, iconBtn, clear, dialog, confirmBox, promptBox, menu, toast, overlay } from './lib/dom.js';
+import { h, icon, iconBtn, clear, dialog, confirmBox, promptBox, menu, toast, overlay, inView } from './lib/dom.js';
 import { t, L } from './lib/i18n.js';
 import { fs, toB64, fromB64, textToB64, b64ToText, saveFile, shareFile, pickFile, copyText } from './lib/bridge.js';
 import { settings, setSetting, dirOf, touchProject, saveProjects, snapshot, historyList, historyText, isText, badName, queued, markActive } from './lib/store.js';
@@ -17,10 +17,13 @@ import { Console, errorCard } from './console.js';
 import { explain } from './content/errors.js';
 import { explainWithAI } from './ai.js';
 import { zipProject } from './zip.js';
+import { StepView } from './see/stepview.js';
 
 export const nameError = (n) => ({ 'name-empty': t('Type a name'), 'name-long': t('This name is too long'), 'name-bad': t('These characters cannot be used in a name') }[badName(n)] || '');
 const TAKEN = () => t('That name is already used');
 const dirname = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
+/** Tools that need the whole screen of a phone. */
+const LARGE = new Set(['Flowchart', 'Classes', 'Types', 'Charts', 'Playground', 'Animation', 'Three screens', 'Notebook', 'ER diagram', 'Table designer', 'Practice', 'Two views', 'Settings', 'Algorithms', 'Form', 'CRUD', 'Contest', 'Code maker', 'API tester', 'Window', 'Drawing']);
 const wide = () => window.innerWidth >= 900;
 
 export class IDE {
@@ -33,7 +36,7 @@ export class IDE {
     this.host = h('div', { class: 'ed-host' }); this.tip = new Tip(); this.codeText = new Map();
     this.tabBar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('Open files') });
     this.explorer = h('aside', { class: 'explorer', 'aria-label': t('Files') });
-    this.paneBar = h('div', { class: 'pane-bar', role: 'tablist' });
+    this.paneBar = h('div', { class: 'pane-bar' });
     this.paneBody = h('div', { class: 'pane-body' });
     this.panel = h('section', { class: 'panel', 'aria-label': t('Output') }, this.paneBar, this.paneBody);
     this.panel.hidden = true;
@@ -61,7 +64,7 @@ export class IDE {
   }
   destroy() {
     this.dead = true;
-    this.stop(); this.saveNow();
+    this.stop(); this.saveNow(); if (this.chrome) this.chrome.end();
     window.removeEventListener('message', this.onMessage); window.removeEventListener('resize', this.onResize);
     if (this.view) this.view.destroy();
     this.el.remove();
@@ -101,7 +104,7 @@ export class IDE {
   show(x) {
     if (this.active && this.view) this.active.state = this.view.state;
     this.active = x;
-    if (!this.view) this.view = ed.createEditor(this.host, x.state); else this.view.setState(x.state);
+    if (!this.view) this.view = ed.createEditor(this.host, x.state); else this.view.setState(x.state); if (this.onShow) setTimeout(() => { if (this.onShow && !this.dead) this.onShow(); }, 0);
     const lang = ed.langOf(x.path); if (lang !== this.keyLang) { this.keyLang = lang; const row = this.keyRow(); this.keys.replaceWith(row); this.keys = row; }
     ed.applySettings(this.view, x.path); const typed = lang === 'ts' && !settings.low; this.tip.show(typed); if (typed) this.tip.later(this.view, this.typedFor(x.path));
     this.p.last = x.path; this.p.tabs = this.tabs.map((y) => y.path);
@@ -119,6 +122,8 @@ export class IDE {
     } else this.draw();
   }
   edited(x) {
+    if (this.liveCss && this.frameOn && /\.css$/i.test(x.path)) { clearTimeout(this.cssTimer); this.cssTimer = setTimeout(() => import('./see/web.js').then((m) => m.liveEdit(this)), 60); }
+    if (this.toolDraw && this.pane === 'tool' && !this.panel.hidden) { clearTimeout(this.toolTimer); this.toolTimer = setTimeout(() => { if (!this.dead && this.toolDraw && this.active === x) try { this.toolDraw(); } catch { /* the code is half written */ } }, 600); }
     if (!x.dirty) { x.dirty = true; this.drawTabs(); }
     ed.mark && this.marked && (this.marked = false);
     clearTimeout(this.saveTimer);
@@ -133,7 +138,7 @@ export class IDE {
       this.codeText.set(x.path, text); const f = this.files.get(x.path) || { path: x.path }; f.size = text.length; this.files.set(x.path, f);
       const now = Date.now();
       if (now - (x.snap || 0) > 120000) { x.snap = now; snapshot(this.p.id, x.path, text, 'auto'); }
-      if (now - this.p.updated > 5000) touchProject(this.p);
+      if (now - this.p.updated > 5000) touchProject(this.p); if (this.chrome) this.chrome.saved();
     } catch (e) { x.dirty = true; toast(t('Not saved: {why}', { why: e.message }), 'bad'); }
     if (!this.dead) this.drawTabs();
   }
@@ -299,6 +304,13 @@ export class IDE {
     toast(t('Version restored'));
   }
 
+  // ---- for the tools ----
+  /** Replaces the text of a file. In an open file Undo brings the old text back. */
+  async replaceText(path, text) { if (this.active && this.active.path === path) { ed.setText(this.view, text); await this.saveNow(); } else { snapshot(this.p.id, path, await this.read(path), 'run'); await this.writeFile(path, text); } }
+  async writeFile(path, text) { await this.saveNow(); await fs.write(this.path(path), text); this.codeText.delete(path); const x = this.tab(path); if (!this.files.has(path)) await this.reload(); else this.files.get(path).size = text.length; if (x) await this.refreshOpen([path]); }
+  /** Adds a file under a free name and opens it. Gives the name. */
+  async addFile(path, text, show = true) { const d = path.lastIndexOf('.'); let n = path; let i = 2; while (this.files.has(n)) n = `${path.slice(0, d)}${i++}${path.slice(d)}`; await this.writeFile(n, text); if (show) { await this.openFile(n); toast(`Added ${n}`); if (!wide()) this.togglePanel(false); this.app.header(); } return n; }
+
   // ---- format ----
   async format() {
     if (!this.active) return;
@@ -351,7 +363,9 @@ export class IDE {
     if (running()) { this.stop(); return; }
     let target = this.target(); if (target && target.kind === 'php') target = await this.phpTarget(target.file, as); if (target && target.kind === 'go') target = await this.goTarget(target.file);
     if (!target) { toast(t('Open a program or a web page to run'), 'bad'); return; }
-    if (trace && target.kind !== 'py') { toast(t('Step by step works with Python files')); return; }
+    if (trace && target.kind === 'web' && isPhp(target.file)) { try { await (await import('./see/phptools.js')).tracePage(this, trace, target.file); } catch (e) { toast(e.message, 'bad'); } return; }
+    if (trace && target.kind === 'web' && !this.site) { const { tracePage } = await import('./see/script.js'); try { await tracePage(this, trace); } catch (e) { toast(e.message, 'bad'); } return; }
+    if (trace && !(LANGS[target.kind] || {}).trace) { toast(t('Step by step is for programs')); return; }
     await this.saveNow(); markActive(1);
     if (this.view) ed.mark(this.view, null);
     if (this.active) snapshot(this.p.id, this.active.path, this.text(this.active.path), 'run');
@@ -368,18 +382,25 @@ export class IDE {
     }
     return out;
   }
+  /** Pictures of programs that use graphics.h, or windows of Swing. */
+  async drawn(m) { if (this.picture && this.picture.for === this.runs) { this.picture.draw(m); return; } this.waiting = m; if (this.picturing) return; this.picturing = true; const { picture } = await import('./see/native.js'); this.picture = picture(this); this.picture.for = this.runs; this.picturing = false; this.picture.draw(this.waiting); if (this.con.asking) this.picture.ask(); }
+  /** The windows of a Java program. */
+  async windows(m) { this.wins = this.wins && this.wins.run === this.runs ? this.wins : { run: this.runs, wait: import('./see/swing.js') }; const w = this.wins; const { windowsOf } = await w.wait; if (this.wins !== w || w.over) return; w.view = w.view || windowsOf(this, engines.java); if (m.type === 'dialog') w.view.dialog(m.n, m.json); else w.view.draw(m.json); }
   async runCode({ kind, file, server }, trace) {
-    this.con.clear(); this.showPane('console'); this.steps = null; if (this.frameOn && kind === 'go') { this.frame.src = 'about:blank'; this.frameOn = false; }
+    this.runs = (this.runs || 0) + 1; this.picture = null; this.con.clear(); this.showPane('console'); this.steps = null; if (this.frameOn && kind === 'go') { this.frame.src = 'about:blank'; this.frameOn = false; }
     const code = await this.read(file); const E = engines[kind]; const c = this.con; const began = Date.now(); const lang = LANGS[kind];
     this.con.cb.lang = kind; this.con.cb.onEnd = lang.compiler ? () => { E.endInput(); } : null; this.con.cb.onRepl = lang.repl ? this.onRepl : null; this.con.stopAsking(); if (settings.lastLang !== kind) setSetting('lastLang', kind);
     if (kind === 'js') {
       const g = guardJs(code, false);
       if (g.error) { c.error({ ...g.error, file, text: `SyntaxError: ${g.error.msg}` }, 'js'); this.markError(g.error, file); this.finish(); return; }
     }
+    if (kind === 'java' && this.p.min_java) { const { tooNew } = await import('./see/versions.js'); const e = tooNew(code, 'java', this.p.min_java, file); if (e) { c.error(e, kind); this.markError(e, file); this.finish(); return; } }
     if (!E.warm) c.note(t(lang.wait || 'Starting...'), 'dim start');
     const files = kind !== 'js' ? await this.projectFiles((f) => (f.size || 0) < 8e6) : Object.fromEntries((await this.projectFiles((f) => /\.(js|json)$/i.test(f.path))).map((f) => [f.path, f.text]));
-    const p = E.run({ job: 'run', lang: kind, files, entry: file, code, trace, server, stdin: this.preset ? this.preset.split('\n') : [] }, {
-      out: (m) => c.write(m.text), err: (m) => c.write(m.text, 'err'), warn: (m) => c.write(m.text, 'warn'), echo: (m) => c.write(m.text + '\n', 'in'), image: (m) => c.image(m.b64), clear: () => c.clear(), ask: () => c.ask(),
+    let run = code; if (kind === 'js' && trace) { const { instrument } = await import('./see/jstrace.js'); run = instrument(code, { file }).code; for (const f of Object.keys(files)) if (f !== file && /\.[cm]?js$/i.test(f)) files[f] = instrument(files[f], { file: f }).code; }
+    let table; const look = trace === 'look'; if (kind === 'php' && trace) { const { recordPhp, lookPhp } = await import('./see/phptrace.js'); const m = (look ? lookPhp : recordPhp)([[file, code], ...files.filter((f) => f.path !== file && f.text !== undefined && isPhp(f.path)).map((f) => [f.path, f.text])]); table = m.table; run = m.files.get(file); for (const f of files) if (m.files.has(f.path)) f.text = m.files.get(f.path); }
+    const p = E.run({ look, job: 'run', lang: kind, files, entry: file, code: run, trace: look ? false : table || trace, std: this.p.std && this.p.std[kind], server, stdin: this.preset ? this.preset.split('\n') : [] }, {
+      out: (m) => c.write(m.text), err: (m) => c.write(m.text, 'err'), warn: (m) => c.write(m.text, 'warn'), echo: (m) => c.write(m.text + '\n', 'in'), image: (m) => c.image(m.b64), draw: (m) => this.drawn(m), window: (m) => this.windows(m), dialog: (m) => this.windows(m), clear: () => c.clear(), ask: () => { c.ask(); if (this.picture) this.picture.ask(); },
       files: (m) => { this.keeping = (this.keeping || Promise.resolve()).then(() => (this.dead ? null : this.keepFiles(m.files))).catch((e) => toast(e.message, 'bad')); },
       ready: () => { const s = c.log.querySelector('.start'); if (s) s.remove(); }, status: (m) => { if (m.text === 'running' && server) this.openSite(E); if (m.text === 'packages') c.note(t('Loading NumPy, Pandas or Matplotlib...'), 'dim start'); else { const s = c.log.querySelector('.start'); if (s) s.remove(); } },
     });
@@ -387,14 +408,16 @@ export class IDE {
     let r;
     try { r = await p; } catch (e) { c.note(t('The engine stopped: {why}', { why: e.message }), 'bad'); this.finish(); return; }
     if (this.dead) return;
-    c.stopAsking();
-    this.lastRun = { file, code, output: c.text, images: c.images || [], error: r.error, at: Date.now(), web: !!server }; if (server) { this.frameOn = false; if (this.frame) this.frame.src = 'about:blank'; this.showPane('console'); }
+    c.stopAsking(); if (this.wins) { this.wins.over = true; if (this.wins.view) this.wins.view.end(); }
+    this.lastRun = { file, code, output: c.text, images: c.images || [], error: r.error, stopped: r.stopped, at: Date.now(), web: !!server }; if (server) { this.frameOn = false; if (this.frame) this.frame.src = 'about:blank'; this.showPane('console'); }
     if (r.stopped) c.note(t('Stopped.'), 'dim');
     else {
       if (r.files && r.files.length) { await this.keepFiles(r.files); for (const [gone, text] of [[false, 'Saved by the program: {names}'], [true, 'Deleted by the program: {names}']]) { const names = r.files.filter((f) => !!f.gone === gone).map((f) => f.path).join(', '); if (names) c.note(t(text, { names }), 'dim'); } }
+      if (r.seen) { const { showArrays } = await import('./see/phptools.js'); showArrays(this, r.seen, table); }
+      if (r.memory) { const { memoryReport } = await import('./see/native.js'); memoryReport(this, r); }
       if (r.error && r.error.type !== 'StepLimit') { c.error(r.error, kind); this.markError(r.error, file); } else c.note(`${t('Finished in {n} s', { n: ((Date.now() - began) / 1000).toFixed(1) })}${r.exit ? `, ${t('exit code')} ${r.exit}` : ''}`, 'dim');
       if (!r.error) c.warnings(r.warnings, kind);
-      if (trace && r.steps && r.steps.length) { this.steps = r.steps; this.stepAt = 0; if (r.error && r.error.type === 'StepLimit') c.note(t('Only the first {n} steps were recorded.', { n: r.steps.length }), 'dim'); this.showPane('steps'); }
+      if (trace && r.steps && r.steps.length && !r.steps.some((x) => x.line)) c.note('Write some code first.', 'dim'); else if (trace && r.steps && r.steps.length) { if (r.error && r.error.type === 'StepLimit') c.note(t('Only the first {n} steps were recorded.', { n: r.steps.length }), 'dim'); this.openSteps({ steps: r.steps, nodes: r.nodes, lanes: r.lanes, life: r.life, text: r.text, lang: kind, code: kind === 'js' ? Object.values(files).join('\n') || code : [code, ...files.filter((f) => f.text && f.path !== file && ed.langOf(f.path) === kind).map((f) => f.text)].join('\n') }, trace === true ? undefined : trace); }
     }
     this.finish();
   }
@@ -406,14 +429,15 @@ export class IDE {
   /** The preview of a program that is a web server. */
   async openSite(engine) {
     const pid = this.p.id; const dir = `preview/${pid}`; if (await fs.exists(dir)) await fs.remove(dir); await fs.write(`${dir}/__server`, '1'); if (this.dead || !engine.job) return;
-    this.makeFrame(); const at = this.again && this.site instanceof GoSite ? this.site.at : ''; this.again = false; if (!this.addr) { this.addr = addressBar((path) => { if (this.frameOn) this.frame.src = originOf(this.p.id) + path; }); this.sizes.after(this.addr.el); } this.addr.el.hidden = false; this.site = new GoSite({ pid, engine, has: (f) => this.files.has(f), moved: (url) => this.addr.show(url) }); this.addr.show(at || originOf(pid) + '/'); this.page = null; this.webErrors = 0; this.frameOn = true; this.goText = JSON.stringify([...(await this.texts((f) => f.endsWith('.go')))]); this.frame.src = at || originOf(pid) + '/'; this.showPane('preview'); this.app.header();
+    this.makeFrame(); const at = this.again && this.site instanceof GoSite ? this.site.at : ''; this.again = false; if (!this.addr) { this.addr = addressBar((path) => { if (this.frameOn) this.frame.src = originOf(this.p.id) + path; }); this.sizes.after(this.addr.el); } this.addr.el.hidden = false; this.site = new GoSite({ pid, engine, has: (f) => this.files.has(f), moved: (url) => this.addr.show(url) }); this.addr.show(at || originOf(pid) + '/'); this.page = null; this.webErrors = 0; this.frameOn = true; this.goText = JSON.stringify([...(await this.texts((f) => f.endsWith('.go')))]); this.frame.src = at || originOf(pid) + '/'; this.showPane('preview'); this.app.header(); if (this.chrome) this.chrome.saved();
   }
   /** The round arrow: loads the page again. A Go program that was changed starts again. */
   async reloadPage() {
     await this.saveNow(); if (!(this.site instanceof GoSite)) { this.runWeb(this.page, false, true); return; } const e = running(); const now = JSON.stringify([...(await this.texts((f) => f.endsWith('.go')))]);
     if (e && now !== this.goText) { e.stop(); await new Promise((r) => { setTimeout(r, 60); }); this.again = true; this.run(); return; } if (this.frameOn) this.frame.src = this.site.at || originOf(this.p.id) + '/';
   }
-  finish() { if (!this.dead) { this.app.header(); this.drawPaneBar(); } }
+  finish() { if (!this.dead) { this.app.header(); this.drawPaneBar(); if (this.chrome) this.chrome.saved(); } }
+  async openInChrome() { try { await (await import('./see/chrome.js')).openInChrome(this); } catch (e) { toast(e.message, 'bad'); if (window.__ctTest) throw e; } }
   async refreshOpen(paths) { for (const path of paths) { const x = this.tab(path); if (!x) continue; const text = await fs.read(this.path(path)); if (x === this.active) ed.setText(this.view, text); else x.state = this.stateOf(x, text); x.dirty = false; } }
   markError(err, file) {
     const f = err.file || file;
@@ -464,11 +488,11 @@ export class IDE {
     }
   }
   async runWeb(file, quiet, again) {
-    this.makeFrame(); if (this.addr) this.addr.el.hidden = true; const php = hasPhp(this.files.keys()); if (!php) this.site = null; else if (!this.site || this.site instanceof GoSite) this.site = this.phpSite();
+    this.makeFrame(); if (this.addr) this.addr.el.hidden = true; const php = hasPhp(this.files.keys()); if (!php) this.site = null; else if (!this.site || this.site instanceof GoSite) this.site = this.phpSite(); if (this.site) this.site.hooks = this.hooks;
     this.page = file; this.con.cb.onRepl = this.onRepl; this.con.cb.onEnd = null; this.con.clear(); this.con.cb.lang = 'web'; this.webErrors = 0;
     const src = await this.projectFiles((f) => /\.(html?|[cm]?jsx?|[cm]?tsx?)$/i.test(f.path) && (f.size || 0) < 3e6); const typed = src.some((f) => isTs(f.path)); if (typed && !engines.ts.warm && !quiet) { this.showPane('console'); this.con.note(t(LANGS.ts.wait), 'dim start'); }
     // A live refresh and a tap on Run may come together. They take turns, and only the last one is shown.
-    const turn = (this.webTurn = (this.webTurn || 0) + 1); const make = async () => { const site = await buildSite(src); return { place: site.place, problems: [...site.problems, ...(await preparePreview(this.p.id, site.files, php))] }; }; this.webLine = (this.webLine || Promise.resolve()).catch(() => {}).then(make);
+    const turn = (this.webTurn = (this.webTurn || 0) + 1); const make = async () => { const site = await buildSite(src); return { place: site.place, problems: [...site.problems, ...(await preparePreview(this.p.id, site.files, php, this.hooks))] }; }; this.webLine = (this.webLine || Promise.resolve()).catch(() => {}).then(make);
     let made; try { made = await this.webLine; } catch (e) { this.con.note(t('The engine stopped: {why}', { why: e.message }), 'bad'); return; } if (turn !== this.webTurn) { this.loud = this.loud || !quiet; return; }
     if (this.loud) quiet = false; this.loud = false; this.place = made.place; const { problems } = made; const start = this.con.log.querySelector('.start'); if (start) start.remove();
     if (this.dead) return;
@@ -480,18 +504,32 @@ export class IDE {
     this.lastRun = { file, code: await this.read(file), output: '', images: [], error: null, at: Date.now(), web: true };
     this.app.header();
   }
-  live() { if (!settings.live || settings.low || !this.frameOn || this.panel.hidden || this.dead) return; clearTimeout(this.liveTimer); this.liveTimer = setTimeout(() => { if (this.site instanceof GoSite) return; if (this.frameOn && this.active && ['html', 'css', 'js', 'ts', 'json'].includes(ed.langOf(this.active.path))) this.runWeb(this.page, true); else if (this.site && this.frameOn && this.active && isPhp(this.active.path)) this.livePhp(); }, 400); }
+  live() { if (this.liveCss && this.active && /\.css$/i.test(this.active.path)) return; if (!settings.live || settings.low || !this.frameOn || this.panel.hidden || this.dead) return; clearTimeout(this.liveTimer); this.liveTimer = setTimeout(() => { if (this.site instanceof GoSite) return; if (this.frameOn && this.active && ['html', 'css', 'js', 'ts', 'json'].includes(ed.langOf(this.active.path))) this.runWeb(this.page, true); else if (this.site && this.frameOn && this.active && isPhp(this.active.path)) this.livePhp(); }, 400); }
   /** A half-written PHP file would only show a mistake, so the page waits until PHP can read it. */
   async livePhp() { if (running()) return; const r = await engines.php.run({ job: 'check', code: this.text(this.active.path) }, {}, 5000).catch(() => null); if (r && r.ok && this.frameOn && !this.dead) this.runWeb(this.page, true); }
   fromPreview(e) {
     if (!this.frame || e.source !== this.frame.contentWindow || !e.data || e.data.takhti !== 1) return;
     const m = e.data;
+    if (m.type === 'tool') { this.fromTool(m); return; } if (m.type === 'net') { if (this.onNet) this.onNet(m); return; }
     if (m.type === 'php') { this.phpAnswer(m); return; }
     if (m.type === 'log') this.con.write(String(m.text).slice(0, 20000) + '\n', m.level === 'err' ? 'err' : m.level === 'warn' ? 'warn' : 'out');
-    else if (m.type === 'clear') this.con.clear();
+    else if (m.type === 'clear') this.con.clear(); else if (m.type === 'loaded') { this.pageReady = true; if (this.onPage) this.onPage(m); }
     else if (m.type === 'error' && m.error) { const er = { type: String(m.error.type), msg: String(m.error.msg), text: String(m.error.text), line: +m.error.line || null, file: m.error.file ? String(m.error.file) : null }; Object.assign(er, this.place ? this.place(er.file, er.line) : null); if (++this.webErrors <= 20) { if (er.type !== 'SyntaxError' || !this.con.text.includes('SyntaxError')) this.con.error(er, er.file && isTs(er.file) ? 'ts' : 'js'); this.markError(er, this.page); } }
     this.lastRun && (this.lastRun.output = this.con.text);
     this.drawPaneBar();
+  }
+  // ---- the tools inside the page, see see/page-tools.js ----
+  fromTool(m) { if (m.event) { if (this.onTool) this.onTool(m.event, m.data); return; } const f = this.asked && this.asked.get(m.id); if (f) { this.asked.delete(m.id); if (m.error) f[1](new Error(m.error)); else f[0](m.value); } }
+  /** Calls a tool in the page of the preview. */
+  async inPage(fn, ...args) {
+    if (!this.frameOn) throw new Error('Run the website first'); if (!this.pageTools) this.pageTools = await (await fetch('/page-tools.js')).text(); const w = this.frame.contentWindow; this.asked = this.asked || new Map(); const id = `t${(this.askedN = (this.askedN || 0) + 1)}`;
+    return new Promise((ok, no) => { this.asked.set(id, [ok, no]); setTimeout(() => { if (this.asked.delete(id)) no(new Error('The page did not answer. Run it again.')); }, 6000); w.postMessage({ takhti: 1, type: 'eval', code: this.pageTools + ';undefined' }, '*'); w.postMessage({ takhti: 1, type: 'tool', id, fn, args }, '*'); });
+  }
+  /** Runs the website with what a tool needs in it, and waits until it is there. */
+  async openPage(hooks = { stamp: true }) {
+    const t0 = this.target(); if (t0 && t0.kind === 'go') { if (!this.frameOn) { this.run(); } } this.hooks = { ...this.hooks, ...hooks }; const pages = [...this.files.keys()].filter((f) => /\.html?$/i.test(f)); const own = this.active && /\.html?$/i.test(this.active.path) ? this.active.path : null; const file = own || (this.page && this.files.has(this.page) ? this.page : pages.includes('index.html') ? 'index.html' : pages[0]) || (t0 && t0.kind === 'php' ? t0.file : null); if (!file && !(t0 && t0.kind === 'go')) throw new Error('This project has no web page');
+    await this.saveNow(); if (running() && !(t0 && t0.kind === 'go')) throw new Error('Stop the program first'); this.makeFrame(); if (!this.previewPane.isConnected && this.pane !== 'preview') { const { pane } = this; this.showPane('preview'); this.showPane(pane); } // a page loads only when its frame is in the screen
+    this.pageReady = false; if (!(t0 && t0.kind === 'go')) await this.runWeb(file, true); for (let i = 0; i < 200 && !this.pageReady; i++) await new Promise((r) => { setTimeout(r, 50); }); return file;
   }
   fitFrame() {
     if (!this.frameBox || !this.frameBox.clientWidth) return;
@@ -500,7 +538,7 @@ export class IDE {
     const s = Math.min(1, (box - 16) / w); f.width = w + 'px'; f.height = this.frameBox.clientHeight / s + 'px'; f.transform = `scale(${s})`; f.transformOrigin = '0 0'; f.marginLeft = Math.max(0, (box - w * s) / 2) + 'px';
   }
   drawSizes() {
-    clear(this.sizes, [['fit', t('Fit'), 'expand'], ['phone', t('Phone'), 'phone'], ['tablet', t('Tablet'), 'tablet'], ['desktop', t('Computer'), 'split']].map(([k, l, ic]) => h('button', { type: 'button', class: 'chip' + (this.size === k ? ' on' : ''), 'aria-pressed': String(this.size === k), onclick: () => { this.size = k; this.drawSizes(); this.fitFrame(); } }, icon(ic, 16), l)), iconBtn('refresh', t('Reload preview'), () => this.reloadPage()));
+    clear(this.sizes, h('button', { type: 'button', class: 'chip', title: 'Open in Chrome', 'aria-label': 'Open in Chrome', onclick: () => this.openInChrome() }, icon('globe', 16), 'Chrome'), [['fit', t('Fit'), 'expand'], ['phone', t('Phone'), 'phone'], ['tablet', t('Tablet'), 'tablet'], ['desktop', t('Computer'), 'split']].map(([k, l, ic]) => h('button', { type: 'button', class: 'chip' + (this.size === k ? ' on' : ''), 'aria-pressed': String(this.size === k), onclick: () => { this.size = k; this.drawSizes(); this.fitFrame(); } }, icon(ic, 16), l)), iconBtn('refresh', t('Reload preview'), () => this.reloadPage()));
   }
 
   // ---- SQL ----
@@ -510,36 +548,33 @@ export class IDE {
     let r; const p = engines.sql.run({ job: 'run', code, db }, {}, 20000); this.app.header();
     try { r = await p; } catch (e) { this.showPane('console'); this.con.note(e.message, 'bad'); this.finish(); return; }
     if (r.stopped) { this.showPane('console'); this.con.note(r.stopped === 'timeout' ? t('The query took too long and was stopped.') : t('Stopped.'), 'bad'); this.finish(); return; }
-    await fs.writeB64(this.path(dbFile), toB64(r.bytes)); if (!this.files.has(dbFile)) await this.reload();
-    this.lastRun = { file, code, output: r.tables.map((x) => [x.cols.join(' | '), ...x.rows.map((row) => row.map((v) => (v === null ? 'NULL' : v)).join(' | '))].join('\n')).join('\n\n') + (r.error ? `\n${r.error.text}` : ''), images: [], error: r.error, at: Date.now() };
+    if (r.commands) { const { keepPast } = await import('./see/sql.js'); keepPast(this, db, file); } await fs.writeB64(this.path(dbFile), toB64(r.bytes)); if (!this.files.has(dbFile)) await this.reload();
+    this.lastRun = { file, code, output: r.tables.map((x) => [x.cols.join(' | '), ...x.rows.map((row) => row.map((v) => (v === null ? 'NULL' : v)).join(' | '))].join('\n')).join('\n\n') + (r.error ? `\n${r.error.text}` : ''), images: [], error: r.error, tables: r.tables, at: Date.now() };
     const table = (x) => h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', null, h('tr', null, x.cols.map((c) => h('th', null, c)))), h('tbody', null, x.rows.map((row) => h('tr', null, row.map((v) => h('td', v === null ? { class: 'null' } : null, v === null ? 'NULL' : String(v)))))))); 
     this.tables = h('div', { class: 'sql-out', dir: 'ltr' }, r.error ? errorCard(r.error, explain(r.error, 'sql'), { onAI: (e) => this.askAI(e) }) : null, r.error ? h('p', { class: 'con-err' }, r.error.text) : null,
-      r.tables.map((x) => h('div', null, h('p', { class: 'muted' }, x.count > x.rows.length ? t('{n} rows, first 200 shown', { n: x.count }) : t('{n} rows', { n: x.count })), table(x))), !r.error && !r.tables.length ? h('p', null, t('Done. {n} commands ran, {m} rows changed.', { n: r.ran, m: r.changedRows })) : null,
+      r.tables.map((x) => h('div', null, h('p', { class: 'muted' }, x.count > x.rows.length ? t('{n} rows, first 200 shown', { n: x.count }) : t('{n} rows', { n: x.count })), table(x))), !r.error && !r.tables.length ? h('p', null, t('Done. {n} commands ran, {m} rows changed.', { n: r.ran, m: r.changedRows })) : null, r.tables.length || r.schema.length ? h('div', { class: 'row' }, [['award', 'Chart', 'chartTool'], ['git', 'ER diagram', 'erTool'], ['save', 'CSV', 'csvTool']].map(([ic, l, f]) => h('button', { type: 'button', class: 'btn small', onclick: async () => { try { await (await import('./see/sql.js'))[f](this); } catch (e) { toast(e.message, 'bad'); } } }, icon(ic, 18), l))) : null,
       h('h3', null, t('Tables in this database')), r.schema.length ? r.schema.map((s) => h('p', { class: 'schema' }, h('b', null, s.name), ` (${s.cols.join(', ')}) `, h('span', { class: 'muted' }, t('{n} rows', { n: s.rows })))) : h('p', { class: 'muted' }, t('No tables yet.')));
     this.showPane('tables'); this.finish();
   }
-  async resetDb() { if (this.files.has('practice.db') && await confirmBox(t('Reset the database?'), t('All tables in practice.db will be removed. Your .sql files stay.'), t('Reset'), t('Cancel'), true)) { await fs.remove(this.path('practice.db')); await this.reload(); toast(t('Database is empty now')); } }
+  async resetDb() { if (this.files.has('practice.db') && await confirmBox(t('Reset the database?'), t('All tables in practice.db will be removed. Your .sql files stay.'), t('Reset'), t('Cancel'), true)) { const { keepPast, readDb } = await import('./see/sql.js'); keepPast(this, await readDb(this), t('Reset the database')); await fs.remove(this.path('practice.db')); await this.reload(); toast(t('Database is empty now')); } }
 
   // ---- step by step ----
-  drawSteps() {
-    const n = this.steps.length; const s = this.steps[this.stepAt]; const prev = this.steps[this.stepAt - 1];
-    const old = new Map(prev && prev.stack.join() === s.stack.join() ? prev.vars.map(([k, , v]) => [k, v]) : []);
-    const go = (i) => { this.stepAt = Math.max(0, Math.min(n - 1, i)); this.drawSteps(); };
-    if (this.active && this.active.path === s.file) ed.mark(this.view, s.line, 'ct-step-line'); else if (this.files.has(s.file)) this.openFile(s.file).then(() => ed.mark(this.view, s.line, 'ct-step-line'));
-    if (!this.stepsPane) {
-      this.stepRange = h('input', { type: 'range', min: '0', 'aria-label': t('Step'), oninput: (e) => go(+e.target.value) });
-      this.stepInfo = h('div', { class: 'step-info' }); this.stepsPane = h('div', { class: 'steps' }, h('div', { class: 'step-bar' }, h('button', { type: 'button', class: 'btn small', onclick: () => go(this.stepAt - 1) }, icon('back', 18), t('Back')), this.stepRange, h('button', { type: 'button', class: 'btn small primary', onclick: () => go(this.stepAt + 1) }, t('Next'), icon('next', 18))), this.stepInfo);
-    }
-    this.stepRange.max = String(n - 1); this.stepRange.value = String(this.stepAt);
-    clear(this.stepInfo, h('p', null, h('b', null, t('Step {i} of {n}', { i: this.stepAt + 1, n })), `, ${t('line')} ${s.line}`, s.ev === 'return' && s.ret !== null ? h('span', null, `, ${t('returns')} `, h('code', null, s.ret)) : null), s.stack.length > 1 ? h('p', { class: 'muted', dir: 'ltr' }, s.stack.join(' > ')) : null,
-      s.vars.length ? h('table', { class: 'data vars', dir: 'ltr' }, h('thead', null, h('tr', null, h('th', null, t('Name')), h('th', null, t('Value')), h('th', null, t('Type')))), h('tbody', null, s.vars.map(([k, ty, v]) => h('tr', { class: old.get(k) !== v ? 'changed' : '' }, h('td', null, k), h('td', null, v), h('td', { class: 'muted' }, ty))))) : h('p', { class: 'muted' }, t('No variables yet. Tap Next.')));
+  /** The marked lines of all open files. */
+  stops() { const out = {}; for (const x of this.tabs) out[x.path] = ed.stopsOf(x === this.active && this.view ? this.view.state : x.state); return out; }
+  openSteps(trace, view) {
+    this.steps = new StepView({ trace, view: view || (this.steps && this.steps.view), name: this.p.name, code: trace.code || '', stops: () => this.stops(), onStep: (st) => this.showStep(st) });
+    if (!wide() && (view === 'table' || view === 'calls')) this.el.classList.add('max'); this.showPane('steps');
   }
+  showStep(st) {
+    if (!st.line) return; if (this.active && this.active.path === st.file) ed.mark(this.view, st.line, 'ct-step-line'); else if (this.files.has(st.file) && this.opening !== st.file) { this.opening = st.file; this.openFile(st.file).then(() => { this.opening = null; if (this.steps) { const now = this.steps.steps[this.steps.at]; if (this.active.path === now.file) ed.mark(this.view, now.line, 'ct-step-line'); } }); }
+  }
+  /** A tool shows its result in a tab of its own, next to the console. */
+  showTool(title, el) { this.toolTitle = title; this.tool = h('div', { class: 'tool' }, el); this.pane = 'tool'; if (!wide() && LARGE.has(title)) this.el.classList.add('max'); this.showPane('tool'); this.app.header(); return this.tool; }
 
   // ---- output panel ----
   showPane(name) {
-    this.pane = name; this.panel.hidden = false; this.el.classList.add('has-panel'); this.drawPaneBar();
-    const body = { console: this.con.el, preview: this.previewPane, steps: this.stepsPane, tables: this.tables }[name];
-    if (name === 'steps') { this.drawSteps(); clear(this.paneBody, this.stepsPane); return; }
+    if (name === 'console' && !this.con.el.contains(this.con.form)) this.con.home(); this.pane = name; this.panel.hidden = false; this.el.classList.add('has-panel'); this.drawPaneBar();
+    const body = { console: this.con.el, preview: this.previewPane, steps: this.steps && this.steps.el, tables: this.tables, tool: this.tool }[name];
     // Keep the preview frame in the page: moving an iframe reloads it.
     if (this.previewPane && !this.previewPane.isConnected) this.paneBody.append(this.previewPane);
     for (const c of [...this.paneBody.children]) { if (c === this.previewPane) c.hidden = name !== 'preview'; else if (c !== body) c.remove(); }
@@ -547,10 +582,11 @@ export class IDE {
     if (name === 'preview') { this.drawSizes(); this.fitFrame(); }
   }
   drawPaneBar() {
-    const tabs = [this.previewPane ? ['preview', t('Preview')] : null, ['console', this.webErrors && this.con.cb.lang === 'web' ? `${t('Console')} (${this.webErrors})` : t('Console')], this.tables ? ['tables', t('Tables')] : null, this.steps ? ['steps', t('Steps')] : null].filter(Boolean);
-    clear(this.paneBar, tabs.map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'pane-tab' + (k === this.pane ? ' on' : ''), 'aria-selected': String(k === this.pane), onclick: () => this.showPane(k) }, l)), h('span', { class: 'grow' }),
+    const tabs = [this.previewPane ? ['preview', t('Preview')] : null, ['console', this.webErrors && this.con.cb.lang === 'web' ? `${t('Console')} (${this.webErrors})` : t('Console')], this.tables ? ['tables', t('Tables')] : null, this.steps ? ['steps', t('Steps')] : null, this.tool ? ['tool', this.toolTitle] : null].filter(Boolean);
+    const row = h('div', { class: 'pane-tabs', role: 'tablist' }, tabs.map(([k, l]) => h('button', { type: 'button', role: 'tab', class: 'pane-tab' + (k === this.pane ? ' on' : ''), 'aria-selected': String(k === this.pane), onclick: () => this.showPane(k) }, l)));
+    clear(this.paneBar, row,
       this.pane === 'console' ? iconBtn('copy', t('Copy output'), () => { copyText(this.con.text); toast(t('Copied')); }) : null, this.pane === 'console' ? iconBtn('trash', t('Clear output'), () => this.con.clear()) : null,
-      this.el.classList.contains('split') ? null : iconBtn(this.el.classList.contains('max') ? 'down' : 'up', this.el.classList.contains('max') ? t('Smaller output') : t('Larger output'), () => { this.el.classList.toggle('max'); this.drawPaneBar(); }), iconBtn('close', t('Hide output'), () => this.togglePanel(false)));
+      this.el.classList.contains('split') ? null : iconBtn(this.el.classList.contains('max') ? 'down' : 'up', this.el.classList.contains('max') ? t('Smaller output') : t('Larger output'), () => { this.el.classList.toggle('max'); this.drawPaneBar(); }), iconBtn('close', t('Hide output'), () => this.togglePanel(false))); inView(row, '.on');
   }
   togglePanel(on = this.panel.hidden) { if (on) this.showPane(this.pane); else { this.panel.hidden = true; this.el.classList.remove('has-panel', 'max'); if (this.view) ed.mark(this.view, null, '', false); } }
 

@@ -43,6 +43,14 @@ public final class DevHost {
             } catch (Exception e) { out.put("ok", false).put("value", String.valueOf(e.getMessage())); }
             send(x, 200, "application/json", new java.io.ByteArrayInputStream(out.toString().getBytes(StandardCharsets.UTF_8)));
         });
+        java.util.concurrent.LinkedBlockingQueue<String> visits = new java.util.concurrent.LinkedBlockingQueue<>();
+        core.site.workspace = visits::add;
+        s.createContext("/visits", x -> { // the test page fetches here what Android would tell it
+            String v = null;
+            try { v = visits.poll(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            send(x, 200, "application/json", new java.io.ByteArrayInputStream((v == null ? "null" : v).getBytes(StandardCharsets.UTF_8)));
+        });
+        s.createContext("/end", x -> { core.site.stop(); send(x, 200, "text/plain", new java.io.ByteArrayInputStream(new byte[0])); });
         s.createContext("/route", x -> {
             AssetRouter.Reply r = router.route(URLDecoder.decode(x.getRequestURI().getRawQuery().substring(2), "UTF-8"));
             for (Map.Entry<String, String> e : r.headers.entrySet()) x.getResponseHeaders().set(e.getKey(), e.getValue());

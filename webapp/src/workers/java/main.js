@@ -25,20 +25,20 @@ export function findMain(vm, user, wanted) {
 }
 /** Programs that use threads are translated in another way, which can switch between them. */
 export function usesThreads(user) {
-  for (const bytes of user.values()) { const cf = new ClassFile(bytes); for (let i = 1; i < cf.tag.length; i++) if (cf.tag[i] === 7) { if (/^java\/(lang\/(Thread|Thread\$.*|ThreadGroup|Process\w*)|util\/(Timer|TimerTask)|util\/concurrent\/(?!ThreadLocalRandom|atomic\/|ConcurrentHashMap|ConcurrentLinked|ConcurrentSkip|CopyOnWrite|Callable).*)$/.test(cf.cls(i))) return true; } else if (cf.tag[i] === 12 && /^(wait|notify|notifyAll|addShutdownHook)$/.test(cf.nt(i)[0])) return true; } return false;
+  for (const bytes of user.values()) { const cf = new ClassFile(bytes); for (let i = 1; i < cf.tag.length; i++) if (cf.tag[i] === 7) { if (/^javax\/swing\/|^java\/awt\//.test(cf.cls(i)) || /^java\/(lang\/(Thread|Thread\$.*|ThreadGroup|Process\w*)|util\/(Timer|TimerTask)|util\/concurrent\/(?!ThreadLocalRandom|atomic\/|ConcurrentHashMap|ConcurrentLinked|ConcurrentSkip|CopyOnWrite|Callable).*)$/.test(cf.cls(i))) return true; } else if (cf.tag[i] === 12 && /^(wait|notify|notifyAll|addShutdownHook)$/.test(cf.nt(i)[0])) return true; } return false;
 }
 /** Runs a program to its end. Gives { exit, error }. */
-export async function execute(vm, { user, wanted = ['Main'], args = [], io }) {
-  vm.activate(); vm.reset(user); vm.io = io; vm.natives.resetFiles(); const { rt } = vm; Error.stackTraceLimit = 60; let exit = 0; let error = null;
+export async function execute(vm, { user, wanted = ['Main'], args = [], io, tracer = null }) {
+  vm.tracer = tracer; vm.activate(); vm.reset(user); vm.io = io; vm.natives.resetFiles(); const { rt } = vm; Error.stackTraceLimit = 60; let exit = 0; let error = null;
   try {
-    const t = boot(vm); const found = findMain(vm, user, wanted); if (!found) return { exit: 1, error: { kind: 'nomain' } };
+    const t = boot(vm); const found = findMain(vm, user, wanted); if (!found) return { exit: 1, error: { kind: 'nomain' } }; if (tracer) tracer.main = found.cls;
     const a = rt.oa(vm.load('[Ljava/lang/String;'), args.length); args.forEach((x, i) => { a[i] = vm.str(x); }); const { cls, m } = found; const list = parseDesc(m.desc).args.length ? [a] : [];
     if (!vm.gen) { vm.ready(cls); let self = null; if (!(m.access & 8)) self = vm.create(cls.name); vm.link(m).apply(self, list); } else {
       t.gen = (function* () { let bad = null; try { if (!cls.i) yield* rt.ig(cls); const self = m.access & 8 ? null : vm.create(cls.name); yield* vm.callG(m, self, list); } catch (e) { bad = rt.w(e); error = { kind: 'java', o: bad }; exit = 1; const s = describe(vm, bad); error = { kind: 'java', ...s }; vm.onError && vm.onError(error); } yield* rt.finish(t); }());
       await rt.loop(); const last = vm.load('java/lang/Shutdown'); if (last.i) { const run = rt.thread(t.obj, null); run.gen = (function* () { yield* vm.callG(vm.method('java/lang/Shutdown', 'shutdown', '()V'), null); t.obj._holder._daemon = 1; }()); t.obj._holder._daemon = 0; rt.threads.push(run); await rt.loop(); }
     }
   } catch (e) {
-    if (e instanceof Halt) { if (e.kind === 'exit') exit = e.value; else if (e.kind === 'deadlock') { exit = 1; error = { kind: 'deadlock', names: e.value.map((t) => vm.js(t.obj._name)), line: null }; } else if (e.kind === 'limit') { exit = 1; error = { kind: 'limit' }; } else throw e; } else { const x = rt.w(e); exit = 1; error = { kind: 'java', ...describe(vm, x) }; }
+    if (e instanceof Halt) { if (e.kind === 'exit') exit = e.value; else if (e.kind === 'deadlock') { exit = 1; error = { kind: 'deadlock', names: e.value.map((t) => vm.js(t.obj._name)), line: null }; } else if (e.kind === 'limit' || e.kind === 'steps') { exit = 1; error = { kind: e.kind }; } else throw e; } else { const x = rt.w(e); exit = 1; error = { kind: 'java', ...describe(vm, x) }; }
   }
   return { exit, error };
 }

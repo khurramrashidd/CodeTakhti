@@ -18,7 +18,7 @@ function wishes() {
   const own = files.get(P + 'tsconfig.json'); const out = {}; if (!own) return out;
   const { config } = ts.parseConfigFileTextToJson('tsconfig.json', own.text); const o = (config && config.compilerOptions) || {};
   for (const k of CHECKS) if (typeof o[k] === 'boolean') out[k] = o[k];
-  return out;
+  if (typeof o.target === 'string') { const v = ts.ScriptTarget[Object.keys(ts.ScriptTarget).find((x) => x.toLowerCase() === o.target.toLowerCase())]; if (v !== undefined && v >= ts.ScriptTarget.ES2015) out.target = v; } return out;
 }
 class Mind {
   constructor(web) {
@@ -87,10 +87,10 @@ const fullNames = (deps, from) => (cx) => (sf) => {
 };
 function convert(f, module, more, transformers) {
   const key = `${f.fileName} ${module} ${JSON.stringify(more)}`; const have = made.get(key); if (have && have.text === f.text) return have.out;
-  const r = ts.transpileModule(f.text, { fileName: f.fileName, transformers, compilerOptions: { target: BASE.target, module, moduleDetection: more.web ? ts.ModuleDetectionKind.Auto : ts.ModuleDetectionKind.Force, sourceMap: true, jsx: BASE.jsx, allowJs: true, esModuleInterop: true, experimentalDecorators: !!more.old, emitDecoratorMetadata: !!more.meta, ...(more.fields === undefined ? {} : { useDefineForClassFields: more.fields }) } });
+  const r = ts.transpileModule(f.text, { fileName: f.fileName, transformers, compilerOptions: { target: more.target || BASE.target, module, moduleDetection: more.web ? ts.ModuleDetectionKind.Auto : ts.ModuleDetectionKind.Force, sourceMap: true, jsx: BASE.jsx, allowJs: true, esModuleInterop: true, experimentalDecorators: !!more.old, emitDecoratorMetadata: !!more.meta, ...(more.fields === undefined ? {} : { useDefineForClassFields: more.fields }) } });
   const out = { code: r.outputText.replace(/\n?\/\/# sourceMappingURL=.*\s*$/, '\n'), map: JSON.parse(r.sourceMapText).mappings }; if (made.size > 200) made.clear(); made.set(key, { text: f.text, out }); return out;
 }
-const extras = (o) => ({ old: o.experimentalDecorators, meta: o.emitDecoratorMetadata, fields: o.useDefineForClassFields });
+const extras = (o) => ({ old: o.experimentalDecorators, meta: o.emitDecoratorMetadata, fields: o.useDefineForClassFields, target: o.target });
 function program(s, options) {
   const p = s.getProgram(); const mods = {};
   for (const f of parts(s)) {
@@ -109,12 +109,43 @@ const ASK = { includeCompletionsWithInsertText: true, includeCompletionsForModul
 /** Other files of the project may have something worth suggesting. */
 const everyFile = (d) => [d.file, ...Object.keys(d.files).filter((f) => f !== d.file && /\.[cm]?[jt]sx?$/.test(f))];
 
+/** The type of every variable, for the step view: { 'main.ts:total': 'number' }. */
+function kinds(s) {
+  const p = s.getProgram(); const c = p.getTypeChecker(); const out = {}; const twice = new Set();
+  for (const f of parts(s)) { const name = bare(f.fileName); const go = (n) => { if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n)) && ts.isIdentifier(n.name)) { const k = `${name}:${n.name.text}`; const v = c.typeToString(c.getTypeAtLocation(n.name)); if (out[k] && out[k] !== v) twice.add(k); out[k] = v; } ts.forEachChild(n, go); }; go(f); } for (const k of twice) delete out[k]; return out;
+}
+const nodeAt = (f, pos) => { let hit = f; const go = (n) => { if (pos >= n.getStart(f) && pos <= n.getEnd()) { hit = n; ts.forEachChild(n, go); } }; ts.forEachChild(f, go); return hit; };
+const where = (s, f, span) => { const src = s.getProgram().getSourceFile(f); const a = src.getLineAndCharacterOfPosition(span.start); return { file: own(f) ? bare(f) : null, line: a.line + 1, col: a.character + 1, from: span.start, to: span.start + span.length, text: src.text.split('\n')[a.line].trim().slice(0, 120) }; };
+const changes = (list) => list.map((c) => ({ file: bare(c.fileName), fresh: !!c.isNewFile, edits: c.textChanges.map((e) => ({ from: e.span.start, to: e.span.start + e.span.length, insert: e.newText })) })).filter((c) => own(P + c.file));
+/** A type opened up into its parts: { text, kids: [[name, type, doc, kids]] }. */
+function open(c, type, at, depth, seen = []) {
+  const text = c.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation | (depth ? 0 : ts.TypeFormatFlags.InTypeAlias)); const kids = []; if (depth > 4 || seen.includes(type)) return { text, kids }; const next = [...seen, type]; const plain = (t) => !!(t.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike | ts.TypeFlags.BigIntLike | ts.TypeFlags.ESSymbolLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)); if (plain(type)) return { text, kids };
+  const libOwn = (t) => { const d = t.symbol && t.symbol.declarations && t.symbol.declarations[0]; return d && !own(d.getSourceFile().fileName); };
+  if (type.isUnion()) { for (const t of type.types.slice(0, 30)) kids.push(['|', ...((x) => [x.text, '', x.kids])(open(c, t, at, depth + 1, next))]); return { text, kids: kids.every((k) => !k[3].length) && kids.length < 4 && text.length < 60 ? [] : kids }; }
+  if (c.isArrayType(type) || c.isTupleType(type)) { c.getTypeArguments(type).forEach((t, i) => { const x = open(c, t, at, depth + 1, next); kids.push([c.isTupleType(type) ? String(i) : 'each', x.text, '', x.kids]); }); return { text, kids }; }
+  for (const g of type.getCallSignatures().slice(0, 6)) { for (const p of g.getParameters()) { const x = open(c, c.getTypeOfSymbolAtLocation(p, at), at, depth + 1, next); kids.push([p.name, x.text, '', x.kids]); } const r = open(c, g.getReturnType(), at, depth + 1, next); kids.push(['gives back', r.text, '', r.kids]); }
+  if (!libOwn(type) || type.aliasSymbol || /^\{/.test(text)) for (const p of c.getPropertiesOfType(type).slice(0, 60)) { const x = open(c, c.getTypeOfSymbolAtLocation(p, at), at, depth + 1, next); kids.push([p.name + (p.flags & ts.SymbolFlags.Optional ? '?' : ''), x.text, ts.displayPartsToString(p.getDocumentationComment(c)).split('\n')[0], x.kids]); }
+  return { text, kids };
+}
 const JOBS = {
+  async places(d) {
+    const s = (await take(d)).aim(everyFile(d)); const at = P + d.file; const def = (s.getDefinitionAtPosition(at, d.pos) || []).map((x) => ({ ...where(s, x.fileName, x.textSpan), kind: x.kind, name: x.name })); const uses = (s.findReferences(at, d.pos) || []).flatMap((r) => r.references).filter((r) => own(r.fileName)).map((r) => ({ ...where(s, r.fileName, r.textSpan), write: r.isWriteAccess })); const type = (s.getTypeDefinitionAtPosition(at, d.pos) || []).map((x) => ({ ...where(s, x.fileName, x.textSpan), name: x.name })); const i = s.getQuickInfoAtPosition(at, d.pos); return { def, uses, type, info: i ? ts.displayPartsToString(i.displayParts).replaceAll(P, '') : '', doc: i ? ts.displayPartsToString(i.documentation) : '' };
+  },
+  async rename(d) {
+    const s = (await take(d)).aim(everyFile(d)); const can = s.getRenameInfo(P + d.file, d.pos, {}); if (!can.canRename) return { error: can.localizedErrorMessage || 'This cannot be renamed' }; const all = s.findRenameLocations(P + d.file, d.pos, false, false, { providePrefixAndSuffixTextForRename: false }) || []; if (all.some((x) => !own(x.fileName))) return { error: 'This name belongs to the language, not to your project' }; return { name: can.displayName, list: all.map((x) => ({ ...where(s, x.fileName, x.textSpan), before: x.prefixText || '', after: x.suffixText || '' })) };
+  },
+  async fixes(d) {
+    const s = (await take(d)).aim(everyFile(d)); const f = P + d.file; const fmt = { ...ts.getDefaultFormatCodeSettings('\n'), indentSize: d.size || 2, tabSize: d.size || 2 }; const out = []; for (const x of look(s, f).slice(0, 30)) { const m = mistake(x); let list = []; try { list = s.getCodeFixesAtPosition(f, x.start, x.start + x.length, [x.code], fmt, ASK); } catch { /* no help for this one */ } out.push({ line: m.line, code: m.code, msg: m.msg, from: m.from, to: m.to, fixes: list.filter((y) => !y.commands || !y.commands.length).slice(0, 5).map((y) => ({ text: y.description.replaceAll(P, './'), changes: changes(y.changes) })).filter((y) => y.changes.length) }); }
+    const tidy = changes(s.organizeImports({ type: 'file', fileName: f }, fmt, ASK)); return { list: out, tidy };
+  },
+  async open(d) { const s = (await take(d)).aim(everyFile(d)); const f = s.getProgram().getSourceFile(P + d.file); const c = s.getProgram().getTypeChecker(); const n = nodeAt(f, d.pos); if (n === f) return null; const named = n.parent && (ts.isInterfaceDeclaration(n.parent) || ts.isTypeAliasDeclaration(n.parent) || ts.isClassDeclaration(n.parent) || ts.isEnumDeclaration(n.parent)) && n.parent.name === n; const type = named && c.getSymbolAtLocation(n) ? c.getDeclaredTypeOfSymbol(c.getSymbolAtLocation(n)) : c.getTypeAtLocation(n); return { name: n.getText(f).slice(0, 80), ...open(c, type, n, 0) }; },
+  /** The same file as JavaScript of a chosen age. */
+  async twin(d) { const m = await take(d); const o = extras(Object.assign(m.aim([d.file]) && m.options)); const target = d.target ? ts.ScriptTarget[d.target] : o.target; const x = convert({ fileName: P + d.file, text: d.files[d.file] }, d.common ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext, { ...o, target, web: d.web }); return { code: x.code, map: x.map }; },
   boot: async () => { await load('es'); const m = await take({ files: { 'main.ts': 'console.log([1].map((x) => x));\n' } }); findAll(m.aim(['main.ts'])); return true; },
   /** Checks the program and hands back JavaScript, or the first mistake. */
   async compile(d) {
     const m = await take(d); const s = m.aim([d.entry]); const bad = findAll(s); if (bad.length) return { error: asError(bad) };
-    return { mods: program(s, m.options), entry: d.entry };
+    return { mods: program(s, m.options), entry: d.entry, types: d.trace ? kinds(s) : undefined };
   },
   /** tests: [{ fn } or { stdin } or { types, say }]. Types are tested by a second file that uses the answer. */
   async tests({ code, tests }) {

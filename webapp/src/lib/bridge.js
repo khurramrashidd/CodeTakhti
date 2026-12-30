@@ -2,7 +2,7 @@
 // only to this page, so code in a web preview cannot use the bridge.
 let nextId = 1;
 const waiting = new Map();
-const hooks = { back: () => false, flush: () => {} };
+const hooks = { back: () => false, flush: () => {}, visit: () => {} };
 let started;
 const ready = new Promise((r) => { started = r; });
 
@@ -15,6 +15,8 @@ window.__ct = {
   },
   back: () => { try { return !!hooks.back(); } catch { return false; } },
   flush: () => { try { hooks.flush(); } catch { /* closing */ } },
+  /** The browser of the phone asks for a page of a PHP or Go site. */
+  visit: (m) => { hooks.visit(m); },
 };
 let pass = '';
 window.__ctStart = () => {
@@ -35,6 +37,7 @@ export async function call(method, args = {}) {
 }
 export const onBack = (f) => { hooks.back = f; };
 export const onFlush = (f) => { hooks.flush = f; };
+export const onVisit = (f) => { hooks.visit = f; };
 
 export const fs = {
   list: (path) => call('fs.list', { path }),

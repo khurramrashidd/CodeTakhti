@@ -4,6 +4,7 @@ bytes
 cmp
 codetakhti/check
 codetakhti/testmain
+codetakhti/trace
 compress/flate
 compress/gzip
 compress/zlib

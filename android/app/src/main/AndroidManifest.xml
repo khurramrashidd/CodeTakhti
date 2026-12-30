@@ -39,6 +39,11 @@
             android:exported="false"
             android:grantUriPermissions="true"/>
 
+        <!-- Chrome holds on to this while it shows a page of CodeTakhti. It does nothing itself. -->
+        <service
+            android:name=".KeepAliveService"
+            android:exported="true"/>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>
@@ -55,6 +60,14 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="http"/>
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
         </intent>
     </queries>
 </manifest>

@@ -3,13 +3,17 @@
 This is the text of `privacy.html`, the page to upload at https://ibtidaatech.com/apps/codetakhti/privacy
 It is a draft written from how the app works. Read it through, and have it checked if you can, before publishing.
 
-**Date:** 23 December 2026
+**Date:** 30 December 2026
 
 **CodeTakhti** is made by Ibtidaa Tech. Contact: ibtidaatech@gmail.com
 
 **What stays on your phone.** Your projects, old versions, lesson progress, settings, name and roll number for
 lab records, and assignments. We have no server for this app and we do not receive any of it. The app has no
 ads, no analytics and no account.
+
+**Open in Chrome.** If you tap this button, the app shows the project to the browser on the same phone, at a local address
+with a secret code. Other devices cannot reach it, nothing is sent to the internet by this, and it stops when you close the
+project. The browser keeps its own history, which you can clear there.
 
 **When data leaves your phone.** Only in these cases:
 - *Update check*: when the app opens, it asks Google Play whether a newer version is ready. Google receives details about your device and the app's version for this, and handles them under its own policy. We do not receive anything from it.

@@ -2,6 +2,7 @@
 // Loops and branches become real JavaScript loops and blocks (dominator tree, "Beyond Relooper"),
 // so the browser can optimise them. With threads the same code is written as a generator.
 import { parseDesc, kindOf } from './classfile.js';
+import { plan } from './trace.js';
 
 const wide = (t) => t === 'J' || t === 'D';
 const CMP = ['===', '!==', '<', '>=', '>', '<='];
@@ -127,8 +128,8 @@ export class Translator {
     this.pc = b.start; if (this.regions.length > 1) this.line(`$x=${b.region};`);
     if (b.loop && this.slice) this.line('if(--$.q<0)yield* $.sl();');
     let pc = b.start;
-    for (; pc !== b.last; pc = this.next[pc]) { this.pc = pc; this.step(pc); }
-    this.pc = pc; if (!this.ends.has(pc)) { this.step(pc); this.pc = pc; this.settle(); this.leave(b, b.succ[0]); return; }
+    for (; pc !== b.last; pc = this.next[pc]) { this.pc = pc; if (this.told) this.tell(pc); this.step(pc); }
+    this.pc = pc; if (this.told) this.tell(pc); if (!this.ends.has(pc)) { this.step(pc); this.pc = pc; this.settle(); this.leave(b, b.succ[0]); return; }
     this.finish(b, pc);
   }
   types(to) { if (!to.types) to.types = this.stack.map((x) => x.t); }
@@ -136,8 +137,8 @@ export class Translator {
   finish(b, pc) {
     const op = this.b[this.base + pc];
     if (op === 167 || op === 200) { this.settle(); this.leave(b, b.succ[0]); return; }
-    if (op === 177) { this.settle(); this.line('return;'); return; }
-    if (op >= 172 && op <= 176) { const x = this.pop(); const ret = this.desc.ret; const e = ret === 'B' ? `${x.e}<<24>>24` : ret === 'S' ? `${x.e}<<16>>16` : ret === 'C' ? `${x.e}&65535` : ret === 'Z' ? `${x.e}&1` : x.e; this.line(`return ${e};`); return; }
+    if (op === 177) { this.settle(); this.line(this.told ? '$.T2($f);return;' : 'return;'); return; }
+    if (op >= 172 && op <= 176) { const x = this.pop(); const ret = this.desc.ret; const e = ret === 'B' ? `${x.e}<<24>>24` : ret === 'S' ? `${x.e}<<16>>16` : ret === 'C' ? `${x.e}&65535` : ret === 'Z' ? `${x.e}&1` : x.e; this.line(this.told ? `return $.T2($f,${e},${JSON.stringify(ret)});` : `return ${e};`); return; }
     if (op === 191) { const x = this.pop(); this.line(`throw $.th(${x.e});`); return; }
     if (op === 170 || op === 171) {
       const x = this.pop(); this.hold = x.deps; this.settle(); this.hold = NONE; const p = (pc + 4) & ~3; const { v, base } = this; const keep = this.stack; const groups = new Map(); const def = b.succ[0];
@@ -220,6 +221,8 @@ export class Translator {
     if (t === 'A' && this.m.cls.user && x.e !== 'null') { x = this.twice(x, a, i); this.line(`if(${i.e}>>>0>=${a.e}.length)$.b(${a.e},${i.e});if(${x.e}!==null&&a_($,${a.e},${x.e}))$.as(${x.e});${a.e}[${i.e}]=${x.e};`.replace('a_($,', '$.an(')); } else this.line(`if(${i.e}>>>0>=${a.e}.length)$.b(${a.e},${i.e});${a.e}[${i.e}]=${x.e};`);
     this.derefs.push(this.pc);
   }
+  /** In a recorded program: tells which line comes now, with all variables that have a value. */
+  tell(pc) { const l = this.told && this.told.lines.get(pc); if (l === undefined) return; this.settle(); const vs = this.told.vars.filter((x) => x.from <= pc && pc < x.to); const n = this.use('v' + vs.map((x) => this.told.vars.indexOf(x)).join(), 'v' + this.names.length, vs); this.line(`$.T1($f,${l},${n},[${vs.map((x) => 'l' + x.i).join(',')}]);`, pc); for (const x of vs) if (x.i >= this.maxL) this.maxL = x.i + 1; }
   step(pc) {
     const { b, v } = this; const p = this.base + pc; const op = b[p];
     if (op <= 20) {
@@ -303,7 +306,7 @@ export class Translator {
   // ---- all together ----
   build() {
     const { m } = this; this.desc = parseDesc(m.desc); this.maxL = this.code.locals; this.derefs = []; this.stack = []; this.hold = NONE; this.pc = 0;
-    const locks = this.gen && (m.access & 0x20); this.slice = this.gen && m.cls.user;
+    const tracer = m.cls.user && this.vm.tracer; this.told = tracer ? plan(this.cf, m, this.code, this.vm.tracer.blocks) : null; const locks = this.gen && (m.access & 0x20); this.slice = this.gen && m.cls.user;
     this.scan(); this.shape(); this.blocks[0].types = [];
     if (this.blocks[0].loop || this.blocks[0].handler) this.tree(this.blocks[0], null); else this.tree(this.blocks[0], []);
     const params = []; let s = 0; const vars = []; if (!(m.access & 8)) { vars.push('l0=this'); s = 1; } const isParam = new Set([0]);
@@ -311,7 +314,7 @@ export class Translator {
     for (let i = m.access & 8 ? 0 : 1; i < this.maxL; i++) if (!params.includes('l' + i)) vars.push('l' + i);
     for (let i = 0; i < this.maxS; i++) vars.push('s' + i); for (let i = 0; i < this.temps; i++) vars.push('t' + i); if (this.regions.length > 1) vars.push('$x=0');
     let head = `"use strict";return function${this.gen ? '*' : ''} ${/^[\w$]+$/.test(m.name) ? '_' + m.name : '_x'}(${params.join(',')}){${vars.length ? `var ${vars.join(',')};` : ''}`; let tail = '}';
-    if (locks) { const o = m.access & 8 ? this.use('o' + m.cls.id, 'o' + m.cls.id, this.vm.mirror(m.cls)) : 'this'; head += `const $l=${o};yield* $.me($l);try{`; tail = '}finally{$.mx($l);}}'; }
+    if (locks) { const o = m.access & 8 ? this.use('o' + m.cls.id, 'o' + m.cls.id, this.vm.mirror(m.cls)) : 'this'; head += `const $l=${o};yield* $.me($l);try{`; tail = '}finally{$.mx($l);}}'; } if (this.told) head += `const $f=$.T0(${tracer.register(m, this.told)});`;
     if (this.regions.length > 1) { const H = { regions: this.regions, table: this.table.map((h) => ({ target: h.target, cls: h.type ? this.vm.load(this.cf.cls(h.type), true) : null, any: !h.type })) }; this.names.push('H'); this.values.push(H); }
     const text = `${head}\n${this.out.join('\n')}\n${tail}\n//# sourceURL=j:${m.id}`;
     m.map = this.map; m.derefs = this.derefs; if (this.vm.keepText) m.text = text;

@@ -26,7 +26,7 @@ await build({ ...common, entryPoints: ['src/workers/js-worker.js', 'src/workers/
 await build({ ...common, entryPoints: ['src/workers/py-worker.js'], format: 'esm', outdir: out, external: ['./py/pyodide.mjs'] });
 await build({ ...common, entryPoints: ['src/workers/c-worker.js'], format: 'iife', outdir: out, plugins: [clang], external: ['node:*'], logOverride: { 'unsupported-dynamic-import': 'silent' } });
 await build({ ...common, entryPoints: ['src/workers/java-worker.js'], format: 'iife', outdir: out, plugins: [javac], external: ['node:*'], logOverride: { 'unsupported-dynamic-import': 'silent' } });
-await build({ ...common, entryPoints: ['src/workers/php-worker.js', 'src/workers/go-worker.js'], format: 'iife', outdir: out });
+await build({ ...common, entryPoints: ['src/workers/php-worker.js', 'src/workers/go-worker.js'], format: 'iife', outdir: out, loader: { '.php': 'text' } });
 await build({ ...common, entryPoints: ['src/workers/ts-worker.js'], format: 'iife', outdir: out, loader: { '.d.ts': 'text' }, external: ['node:*', 'fs', 'path', 'os', 'crypto', 'inspector', 'perf_hooks', 'source-map-support'] });
 // The types of the language and of the browser. The licence stands once in LICENSE.txt, not in every file.
 const tsLib = 'node_modules/typescript/lib'; const libs = {}; await mkdir(path.join(out, 'ts'), { recursive: true });
@@ -34,7 +34,7 @@ const addLib = async (box, name, plain) => { if (libs[name]) return; let s = awa
 const es = {}; await addLib(es, 'es2024'); const dom = {}; await addLib(dom, 'dom', true); await addLib(dom, 'dom.iterable', true);
 await writeFile(path.join(out, 'ts/es.json'), JSON.stringify(es)); await writeFile(path.join(out, 'ts/dom.json'), JSON.stringify(dom));
 await copyFile('node_modules/typescript/LICENSE.txt', path.join(out, 'ts/LICENSE.txt')); await copyFile('node_modules/typescript/ThirdPartyNoticeText.txt', path.join(out, 'ts/NOTICES.txt'));
-await build({ ...common, entryPoints: ['src/preview-hook.js'], format: 'iife', outdir: out });
+await build({ ...common, entryPoints: ['src/preview-hook.js', 'src/see/page-tools.js', 'src/see/page-steps.js'], format: 'iife', outdir: out, entryNames: '[name]' });
 if (existsSync('static')) await cp('static', out, { recursive: true }); // Git does not keep empty folders
 await copyFile('src/index.html', path.join(out, 'index.html'));
 await build({ ...common, entryPoints: ['src/app.css'], outdir: out, external: ['/fonts/*'] });

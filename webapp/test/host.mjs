@@ -14,21 +14,22 @@ export async function open({ width = 390, height = 780, mobile = true, scale = 2
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(`${m.type()}: ${m.text()} @${m.location().url}`); }); page.on('pageerror', (e) => log.push('pageerror: ' + e.message + '\n' + (e.stack || '').slice(0, 600)));
   await ctx.route(/codetakhti\.invalid/, async (route) => { try { const r = await fetch(`http://127.0.0.1:${port}/route?u=${encodeURIComponent(route.request().url())}`); await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) }); } catch { route.abort().catch(() => {}); } });
   const PASS = 'pass-' + Math.random();
-  const android = { 'app.info': () => ({ version: '1.0.0', build: 1, ramMb: 6000, lowRam: false, sdk: 35 }), 'app.ready': () => true, 'app.theme': () => true, 'app.openUrl': (a) => { mock.opened.push(a.url); return true; }, 'clip.set': (a) => { mock.clip = a.text; return true; }, 'clip.get': () => mock.clip, 'file.pick': () => mock.pick, 'file.save': (a) => { mock.saved.push(a); return true; }, 'file.share': (a) => { mock.shared.push(a); return true; }, print: (a) => { mock.printed.push(a); return true; } };
+  const android = { 'app.info': () => ({ version: '1.0.0', build: 1, ramMb: 6000, lowRam: false, sdk: 35 }), 'app.ready': () => true, 'app.theme': () => true, 'app.openUrl': (a) => { mock.opened.push(a.url); return true; }, 'site.open': (a) => { mock.site = a; return true; }, 'site.end': async () => { mock.site = null; await fetch(`http://127.0.0.1:${port}/end`); return true; }, 'clip.set': (a) => { mock.clip = a.text; return true; }, 'clip.get': () => mock.clip, 'file.pick': () => mock.pick, 'file.save': (a) => { mock.saved.push(a); return true; }, 'file.share': (a) => { mock.shared.push(a); return true; }, print: (a) => { mock.printed.push(a); return true; } };
   await ctx.exposeBinding('__host', async (src, pass, id, method, args) => {
     if (pass !== PASS) { calls.push(['REFUSED', method, src.frame.url()]); return; }
     calls.push([method, args]); let ok = true; let value;
     try {
       const a = JSON.parse(args); const over = http && http(method, a);
       if (over !== undefined && over !== false && over !== null) value = await over;
-      else { const r = await (await fetch(`http://127.0.0.1:${port}/call`, { method: 'POST', body: JSON.stringify({ method, args: a }) })).json(); if (r.android) { if (!android[method]) throw new Error('no ' + method); value = android[method](a); } else { ok = r.ok; value = r.value; } }
+      else { const r = await (await fetch(`http://127.0.0.1:${port}/call`, { method: 'POST', body: JSON.stringify({ method, args: a }) })).json(); if (r.android) { if (!android[method]) throw new Error('no ' + method); value = await android[method](a); } else { ok = r.ok; value = r.value; } }
     } catch (e) { ok = false; value = e.message; }
     await page.evaluate(([i, o, v]) => window.__ct.reply(i, o, v), [id, ok, value === undefined ? null : value]).catch(() => {});
   });
   await ctx.addInitScript(() => { window.CTNative = { post: (p, i, m, a) => { window.__host(p, i, m, a); } }; });
   const restart = async () => { await page.goto('https://app.codetakhti.invalid/'); await page.evaluate((p) => { window.__ctPass = p; window.__ctStart && window.__ctStart(); }, PASS); }; await restart();
+  let open = true; (async () => { while (open) { try { const v = await (await fetch(`http://127.0.0.1:${port}/visits`)).json(); if (v) page.evaluate((m) => { window.__ct.visit(m); }, v).catch(() => {}); } catch { if (open) await new Promise((r) => { setTimeout(r, 200); }); } } })();
   const native = async (method, args) => (await (await fetch(`http://127.0.0.1:${port}/call`, { method: 'POST', body: JSON.stringify({ method, args }) })).json()).value;
-  return { restart, port, page, ctx, log, calls, mock, dir, native, close: async () => { await browser.close(); java.kill(); } };
+  return { restart, port, page, ctx, log, calls, mock, dir, native, close: async () => { open = false; await browser.close(); java.kill(); } };
 }
 export const code = (page, text) => page.evaluate((t) => { const v = document.querySelector('.ed-host .cm-content').cmTile?.view || document.querySelector('.ed-host .cm-content').cmView?.view; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); }, text);
 /** window.TS in the page: the compiler and the runner, joined as in engine.js. */

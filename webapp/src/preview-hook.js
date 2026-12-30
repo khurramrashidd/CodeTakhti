@@ -3,7 +3,7 @@
 import { show } from './workers/show.js';
 (() => {
   const post = (m) => parent.postMessage({ takhti: 1, ...m }, '*');
-  const php = document.currentScript && document.currentScript.dataset.php;
+  const me = document.currentScript ? document.currentScript.dataset : {}; const { php } = me;
   if (php) {
     // ---- pages of a PHP site: this side of the small server in phpsite.js ----
     const open = new Map(); let next = 0; let keeps = false; try { document.cookie = '__ct=1'; keeps = /(^|; )__ct=1/.test(document.cookie); document.cookie = '__ct=; Max-Age=0'; } catch { /* no cookies here */ }
@@ -39,7 +39,16 @@ import { show } from './workers/show.js';
       });
     };
   }
-  const wrap = (kind, level) => { const old = console[kind].bind(console); console[kind] = (...a) => { post({ type: 'log', level, text: a.map((x) => show(x)).join(' ') }); old(...a); }; };
+  if (me.net) { // every request, for the network list of the tools
+    let n = 0; const head = (h) => { try { return [...h].slice(0, 30); } catch { return []; } }; const isText = (k) => /json|text|xml|javascript|urlencoded/i.test(k || ''); const cut = (s) => (typeof s === 'string' ? s.slice(0, 20000) : s ? `[${s.constructor ? s.constructor.name : 'data'}]` : '');
+    const before = window.fetch.bind(window); window.fetch = async (input, init) => {
+      const id = `n${++n}`; const t = performance.now(); let q; try { q = new Request(input, init); } catch { return before(input, init); } post({ type: 'net', id, method: q.method, url: q.url, sent: cut(init && init.body), at: Date.now() });
+      try { const r = await before(input, init); const kind = r.headers.get('content-type') || ''; const c = isText(kind) ? r.clone() : null; const ms = Math.round(performance.now() - t); post({ type: 'net', id, status: r.status, ms, kind, headers: head(r.headers) }); if (c) c.text().then((s) => post({ type: 'net', id, body: s.slice(0, 20000), size: s.length }), () => {}); return r; } catch (e) { post({ type: 'net', id, status: 0, ms: Math.round(performance.now() - t), error: e.message }); throw e; }
+    };
+    const O = XMLHttpRequest.prototype; const open0 = O.open; const send0 = O.send; const info = new WeakMap(); O.open = function (m, u, ...r) { info.set(this, { method: String(m).toUpperCase(), url: new URL(u, location.href).href }); return open0.call(this, m, u, ...r); };
+    O.send = function (b) { const i = info.get(this); if (i && !i.id) { i.id = `x${++n}`; const t = performance.now(); post({ type: 'net', id: i.id, method: i.method, url: i.url, sent: cut(b), at: Date.now() }); this.addEventListener('loadend', () => { let s = ''; try { s = this.responseType === '' || this.responseType === 'text' ? this.responseText : this.responseType === 'json' ? JSON.stringify(this.response, null, 1) : ''; } catch { /* no text */ } post({ type: 'net', id: i.id, status: this.status, ms: Math.round(performance.now() - t), kind: this.getResponseHeader('content-type') || '', headers: (this.getAllResponseHeaders() || '').trim().split(/\r?\n/).filter(Boolean).map((l) => l.split(/:\s*(.*)/).slice(0, 2)), body: s.slice(0, 20000), size: s.length, error: this.status ? undefined : 'The request failed' }); }); } return send0.call(this, b); };
+  }
+  const wrap = (kind, level) => { const old = console[kind].bind(console); console[kind] = (...a) => { if (window.__ctSteps) window.__ctSteps.print(a.map((x) => show(x)).join(' ') + '\n'); post({ type: 'log', level, text: a.map((x) => show(x)).join(' ') }); old(...a); }; };
   wrap('log', 'out'); wrap('info', 'out'); wrap('debug', 'out'); wrap('warn', 'warn'); wrap('error', 'err');
   console.table = (d) => console.log(d); console.clear = () => post({ type: 'clear' });
   const file = (u) => { try { return decodeURIComponent(new URL(u).pathname.slice(1)) || 'index.html'; } catch { return ''; } };
@@ -48,9 +57,9 @@ import { show } from './workers/show.js';
       post({ type: 'error', error: { type: 'MissingFile', msg: file(e.target.src || e.target.href), text: `Could not load ${file(e.target.src || e.target.href)}`, line: null, file: null } });
       return;
     }
-    post({ type: 'error', error: { type: (e.error && e.error.name) || 'Error', msg: (e.error && e.error.message) || e.message, text: e.message, line: e.lineno || null, file: file(e.filename) } });
+    if (e.error && e.error.name === 'StepLimit') return; post({ type: 'error', error: { type: (e.error && e.error.name) || 'Error', msg: (e.error && e.error.message) || e.message, text: e.message, line: e.lineno || null, file: file(e.filename) } });
   }, true);
-  addEventListener('unhandledrejection', (e) => post({ type: 'error', error: { type: (e.reason && e.reason.name) || 'Error', msg: String((e.reason && e.reason.message) || e.reason), text: 'Uncaught (in promise) ' + show(e.reason), line: null, file: null } }));
+  addEventListener('unhandledrejection', (e) => (e.reason && e.reason.name === 'StepLimit') || post({ type: 'error', error: { type: (e.reason && e.reason.name) || 'Error', msg: String((e.reason && e.reason.message) || e.reason), text: 'Uncaught (in promise) ' + show(e.reason), line: null, file: null } }));
   let since = 0; let n = 0; const LIMIT = 4000;
   window.__takhtiLoop = () => {
     if (++n & 255) return;

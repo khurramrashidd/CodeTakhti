@@ -1,0 +1,21 @@
+// What a request to a PHP page contained, for the request viewer.
+const dec = new TextDecoder(); const plus = (s) => { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch { return s; } };
+/** a[b][]=1 becomes { a: { b: ['1'] } }, as in $_GET and $_POST. */
+export function fields(text) {
+  const out = {}; for (const p of text.split('&')) { if (!p) continue; const i = p.indexOf('='); put(out, plus(i < 0 ? p : p.slice(0, i)), i < 0 ? '' : plus(p.slice(i + 1))); } return out;
+}
+function put(out, key, val) { const m = /^([^[]+)((?:\[[^\]]*\])*)$/.exec(key); if (!m) { out[key] = val; return; } const path = [m[1].replace(/[. ]/g, '_'), ...[...m[2].matchAll(/\[([^\]]*)\]/g)].map((x) => x[1])]; let o = out; path.forEach((k, i) => { const name = k === '' ? String(Object.keys(o).length) : k; if (i === path.length - 1) o[name] = val; else { if (typeof o[name] !== 'object' || o[name] === null) o[name] = {}; o = o[name]; } }); }
+function multipart(bytes, type) {
+  const b = (/boundary="?([^";]+)/i.exec(type) || [])[1]; const post = {}; const files = {}; if (!b) return { post, files }; const s = new TextDecoder('latin1').decode(bytes); for (const part of s.split('--' + b).slice(1, -1)) { const at = part.indexOf('\r\n\r\n'); if (at < 0) continue; const head = dec.decode(Uint8Array.from(part.slice(0, at), (c) => c.charCodeAt(0))); const body = part.slice(at + 4, -2); const name = (/\bname="([^"]*)"/i.exec(head) || [])[1]; if (name === undefined) continue; const file = /\bfilename="([^"]*)"/i.exec(head); if (file) put(files, name, `${file[1] || '(no file)'}, ${body.length} bytes`); else put(post, name, dec.decode(Uint8Array.from(body, (c) => c.charCodeAt(0)))); } return { post, files };
+}
+/** Reads what PHP wrote with serialize(). */
+export function unserialize(s, from = { at: 0 }) {
+  const until = (c) => { const i = s.indexOf(c, from.at); const v = s.slice(from.at, i); from.at = i + 1; return v; }; const t = s[from.at]; from.at += 2; const text = () => { const n = +until(':'); from.at++; let len = 0; const a = from.at; while (len < n && from.at < s.length) { const c = s.codePointAt(from.at); len += c < 128 ? 1 : c < 2048 ? 2 : c < 65536 ? 3 : 4; from.at += c > 65535 ? 2 : 1; } const v = s.slice(a, from.at); from.at++; return v; };
+  if (t === 'N') return null; if (t === 'b') return until(';') === '1'; if (t === 'i') return +until(';'); if (t === 'd') return +until(';'); if (t === 's') { const v = text(); from.at++; return v; } if (t === 'a' || t === 'O') { let cls; if (t === 'O') { cls = text(); from.at++; } const n = +until(':'); from.at++; const o = {}; for (let i = 0; i < n; i++) { const k = unserialize(s, from); o[String(k).replace(/^\0.*\0/, '')] = unserialize(s, from); } from.at++; return cls ? { [`(${cls})`]: o } : o; } if (t === 'E') { const v = text(); from.at++; return v; } until(';'); return '...';
+}
+export function session(text) { const out = {}; let at = 0; while (at < text.length) { const i = text.indexOf('|', at); if (i < 0) break; const from = { at: i + 1 }; try { out[text.slice(at, i)] = unserialize(text, from); } catch { break; } if (from.at <= i) break; at = from.at; } return out; }
+export function recordPage({ script, env, body, r, ms, ajax }) {
+  const type = env.CONTENT_TYPE || ''; let post = {}; let files = {}; let raw = ''; if (body && body.byteLength) { const b = new Uint8Array(body); if (/multipart/i.test(type)) ({ post, files } = multipart(b, type)); else if (/urlencoded/i.test(type)) post = fields(dec.decode(b)); else raw = dec.decode(b.subarray(0, 20000)); }
+  const cookies = {}; for (const p of (env.HTTP_COOKIE || '').split('; ')) { const i = p.indexOf('='); if (i > 0) cookies[p.slice(0, i)] = plus(p.slice(i + 1)); } const set = r.headers.filter(([k]) => /^set-cookie$/i.test(k)).map(([, v]) => v); const id = (set.map((v) => /^PHPSESSID=([^;]+)/.exec(v)).find(Boolean) || [])[1] || cookies.PHPSESSID; const s = id && (r.sessions || []).find((x) => x.path === 'sess_' + id);
+  return { at: new Date(), script, method: env.REQUEST_METHOD, uri: env.REQUEST_URI, get: fields(env.QUERY_STRING || ''), post, files, raw, cookies, set, session: s ? session(dec.decode(s.bytes)) : null, status: r.status, headers: r.headers, ms: Math.round(ms), size: r.body.length, ajax, error: r.error, env, body: body ? new Uint8Array(body).slice() : null };
+}

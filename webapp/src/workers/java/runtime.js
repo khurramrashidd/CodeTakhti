@@ -86,6 +86,8 @@ export function runtime(vm) {
     failed(c, e) { e = rt.w(e); c.i = 0; if (!c.bad) c.bad = true; if (e['$i' + vm.load('java/lang/Error').id]) return e; const x = vm.create('java/lang/ExceptionInInitializerError', '(Ljava/lang/Throwable;)V', e); x.$e = e.$e; return x; },
     i(c) { if (c.i) return; if (c.bad) throw vm.make('java/lang/NoClassDefFoundError', `Could not initialize class ${rt.nameOf(c)}`); for (const s of rt.begin(c)) rt.i(s); if (c.clinit) try { vm.link(c.clinit).call(null); } catch (e) { throw rt.failed(c, e); } },
     * ig(c) { if (c.i) return; if (c.bad) throw vm.make('java/lang/NoClassDefFoundError', `Could not initialize class ${rt.nameOf(c)}`); for (const s of rt.begin(c)) yield* rt.ig(s); if (c.clinit) try { yield* vm.link(c.clinit).call(null); } catch (e) { throw rt.failed(c, e); } },
+    // ---- step by step ----
+    T0: (k) => vm.tracer.enter(k), T1: (f, l, n, v) => vm.tracer.line(f, l, n, v), T2: (f, v, d) => vm.tracer.leave(f, v, d),
     // ---- locks and threads ----
     lock(o) { if (o === null) throw rt.npe(); let m = o.$m; if (!m) { m = { owner: null, count: 0, wait: [] }; Object.defineProperty(o, '$m', { value: m, configurable: true, writable: true }); } return m; },
     * me(o) { const m = rt.lock(o); const t = rt.cur; if (m.owner !== t && m.owner !== null) { t.state = 'BLOCKED'; t.on = m; t.test = () => m.owner === null; do yield; while (m.owner !== null); t.on = null; t.state = 'RUNNABLE'; } m.owner = t; m.count++; },
@@ -102,7 +104,7 @@ export function runtime(vm) {
     * park(abs, n) { const t = rt.cur; if (t.permit) { t.permit = false; return; } if (t.interrupted) return; t.until = n > 0 ? (abs ? performance.now() + n - Date.now() : performance.now() + n / 1e6) : Infinity; t.state = n > 0 ? 'TIMED_WAITING' : 'WAITING'; t.test = () => t.permit || t.interrupted || performance.now() >= t.until; yield; t.permit = false; t.until = Infinity; t.state = 'RUNNABLE'; },
     clear(t) { t.interrupted = false; t.obj._interrupted = 0; },
     thread(obj, gen) { const t = { obj, gen, test: null, until: Infinity, permit: false, interrupted: false, state: 'RUNNABLE', on: null }; Object.defineProperty(obj, '$t', { value: t, writable: true, configurable: true }); return t; },
-    start(obj) { const run = vm.lookup(obj.$c, vm.key('run', '()V')); const t = rt.thread(obj, null); obj._eetop = 1n; obj._holder._threadStatus = 5; t.gen = rt.life(t, run); rt.threads.push(t); },
+    start(obj) { const run = vm.lookup(obj.$c, vm.key('run', '()V')); const t = rt.thread(obj, null); obj._eetop = 1n; obj._holder._threadStatus = 5; t.gen = rt.life(t, run); rt.threads.push(t); if (vm.tracer) vm.tracer.born(rt.cur, t); },
     * life(t, run) {
       const { obj } = t; try { yield* vm.callG(run, obj); } catch (e) { const x = rt.w(e); yield* vm.callG(vm.lookup(obj.$c, vm.key('dispatchUncaughtException', '(Ljava/lang/Throwable;)V')), obj, [x]); }
       yield* rt.finish(t);
@@ -114,8 +116,9 @@ export function runtime(vm) {
       for (;;) {
         const live = rt.threads; if (!live.some((t) => !t.obj._holder._daemon)) return;
         let pick = null; for (let i = 0; i < live.length; i++) { const t = live[(at + i) % live.length]; if (!t.test || t.test()) { pick = t; at = (at + i) % live.length; break; } }
-        if (!pick) { const next = Math.min(...live.map((t) => t.until)); if (next === Infinity) throw new Halt('deadlock', live.filter((t) => !t.obj._holder._daemon)); vm.io.flush(); await new Promise((r) => { setTimeout(r, Math.max(0, next - performance.now())); }); continue; }
-        pick.test = null; rt.cur = pick; rt.since = performance.now(); rt.q = 4000; const r = pick.gen.next();
+        if (!pick) { const next = Math.min(...live.map((t) => t.until)); const out = live.some((t) => t.outside); if (next === Infinity && !out) throw new Halt('deadlock', live.filter((t) => !t.obj._holder._daemon)); vm.io.flush(); if (vm.tracer) vm.tracer.idle(); await Promise.race([...(next === Infinity ? [] : [new Promise((r) => { setTimeout(r, Math.max(0, next - performance.now())); })]), ...(out && vm.door ? [vm.door.wait()] : [])]); continue; }
+        if (vm.door && performance.now() - (rt.rested || 0) > 30) { rt.rested = performance.now(); await new Promise((r) => { setTimeout(r, 0); }); } // lets clicks come in
+        pick.test = null; rt.cur = pick; rt.since = performance.now(); rt.q = 4000; if (vm.tracer) vm.tracer.begin(pick); const r = pick.gen.next(); if (vm.tracer) vm.tracer.end(pick, r.done);
         if (r.done) { rt.threads.splice(rt.threads.indexOf(pick), 1); } else at++;
       }
     },

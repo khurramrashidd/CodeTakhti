@@ -66,6 +66,7 @@ public class TakhtiActivity extends FlutterActivity {
     private AssetRouter router;
     private WorkspaceView workspace;
     private WebView printView;
+    private ChromeTab chrome;
 
     private Reply pickReply;
     private Reply saveReply;
@@ -94,6 +95,11 @@ public class TakhtiActivity extends FlutterActivity {
             throw new IllegalStateException("CodeTakhti storage is not available", e);
         }
         router = new AssetRouter(path -> getAssets().open(path), core.files, core.stdin);
+        core.site.workspace = request -> runOnUiThread(() -> {
+            if (workspace != null) {
+                workspace.eval("window.__ct.visit(" + request + ")", value -> { });
+            }
+        });
 
         shell = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "codetakhti/shell");
         UpdateLock updates = new UpdateLock(this);
@@ -141,7 +147,19 @@ public class TakhtiActivity extends FlutterActivity {
     void viewDisposed(WorkspaceView view) {
         if (workspace == view) {
             workspace = null;
+            core.site.stop();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (core != null) {
+            core.site.stop();
+        }
+        if (chrome != null) {
+            chrome.close();
+        }
+        super.onDestroy();
     }
 
     void tellShell(String method, Object argument) {
@@ -194,6 +212,34 @@ public class TakhtiActivity extends FlutterActivity {
                 reply.ok(true);
                 break;
             }
+            case "site.open": {
+                Uri uri = Uri.parse(a.getString("url"));
+                boolean awake = a.optBoolean("awake");
+                runOnUiThread(() -> {
+                    if (workspace != null) {
+                        workspace.keepAwake(awake);
+                    }
+                    chrome = chrome == null ? new ChromeTab(this) : chrome;
+                    if (chrome.open(uri)) {
+                        reply.ok(true);
+                    } else {
+                        reply.fail("No browser was found on this phone");
+                    }
+                });
+                break;
+            }
+            case "site.end":
+                core.site.stop();
+                runOnUiThread(() -> {
+                    if (workspace != null) {
+                        workspace.keepAwake(false);
+                    }
+                    if (chrome != null) {
+                        chrome.close();
+                    }
+                    reply.ok(true);
+                });
+                break;
             case "clip.set": {
                 String text = a.getString("text");
                 runOnUiThread(() -> {

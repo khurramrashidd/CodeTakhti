@@ -37,13 +37,17 @@ The GPL asks that everyone who gets the app can also get the source code of thes
 - Class library: https://github.com/openjdk/jdk21u, tag for 21.0.13. The classes come from an unchanged OpenJDK 21
   build. `webapp/engines/java/Pack.java` chooses the classes and removes debug information. One class of our own is
   added, `webapp/engines/java/src/java/lang/IO.java`.
+- JUnit, JDBC, AWT and Swing (`www/java/extra.z`) are small versions written for CodeTakhti, in `webapp/engines/java/extra`.
+  They have the same names as the originals, so programs from books work, but contain none of their code.
 - Compiler: https://github.com/Vsprocessing/teavm-javac at commit d1514ab, and https://github.com/live-codes/java.
+  We changed one place in it, so that the compiler keeps the names of variables: `webapp/engines/java/names.mjs`.
 - If one of these addresses stops working, write to Ibtidaa Tech and we send you the source code. This offer holds for
   at least three years after a version of the app was given out.
 
 ## Go
 
-Our changes to Go are in `webapp/engines/go` (`trim.py`, `patch.py` and the `.go` files), and `build.sh` there builds `www/go`
+Our changes to Go are in `webapp/engines/go` (`trim.py`, `patch.py` and the `.go` files, among them the recorder for the
+step-by-step view), and `build.sh` there builds `www/go`
 from the official release. Go is a trademark of Google. CodeTakhti is not made, sponsored or approved by Google, and the
 app uses neither the Go logo nor the gopher.
 

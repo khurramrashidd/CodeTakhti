@@ -3,6 +3,7 @@ import './newer.js';
 import { show as display } from './show.js';
 import { runModules } from './modules.js';
 import { original } from '../lib/srcmap.js';
+import { recorder, Limit } from './steps.js';
 const show = (v, d) => display(v, d, undefined, cleanStack);
 let sid = ''; let lineNo = 0; let preset = []; let total = 0;
 const send = (m) => self.postMessage(m);
@@ -34,7 +35,7 @@ let indent = ''; const counts = {}; const timers = {};
 function out(kind, text) {
   if (total > 400000) return;
   const line = indent + text.replaceAll('\n', '\n' + indent) + '\n';
-  total += line.length;
+  total += line.length; if (self.__ctSteps) self.__ctSteps.print(line);
   send({ type: kind, text: line });
   if (total > 400000) send({ type: 'err', text: '... output cut here: the program printed too much ...\n' });
 }
@@ -89,6 +90,7 @@ self.fetch = (...a) => { pending++; return realFetch(...a).finally(() => { pendi
 let failure = null;
 function fail(e) {
   if (failure) return;
+  if (e instanceof Limit) { failure = { type: 'StepLimit', msg: '', line: null, file: null, text: '' }; for (const id of live) { clearT(id); clearI(id); } live.clear(); pending = 0; settle(); return; }
   const isErr = e instanceof Error;
   failure = { type: isErr ? e.name : 'Error', msg: isErr ? e.message : show(e), ...where(e), text: isErr ? cleanStack(e) : 'Uncaught ' + show(e) };
   for (const id of live) { clearT(id); clearI(id); }
@@ -137,9 +139,44 @@ const same = (a, b) => {
 };
 const tidy = (s) => s.trim().split('\n').map((l) => l.trimEnd()).join('\n');
 const problem = (e) => ({ type: e && e.name || 'Error', msg: e && e.message || String(e), ...where(e), text: e instanceof Error ? cleanStack(e) : show(e) });
+/** Step by step: gives a function that ends the recording and hands over its result. */
+function record(trace, types) {
+  if (!trace) { self.__ctSteps = null; return () => ({}); } const S = (self.__ctSteps = recorder({ types: types ? (f, n) => types[`${f}:${n}`] : null })); const off = S.watch(self);
+  return () => { off(); self.__ctSteps = null; const loop = trace === 'loop' || S.used(); if (!loop) for (const s of S.steps) delete s.loop; return { steps: S.steps, nodes: S.nodes, text: S.text() }; };
+}
+/** import and export as require(), on the same lines, so that test files may use both. */
+function plainImports(s) {
+  if (!/^\s*(import|export)\s/m.test(s)) return s; const after = []; const out = s.replace(/^(\s*)import\s+(?:([\w$]+)\s*,?\s*)?(?:\*\s*as\s+([\w$]+)|\{([^}]*)\})?\s*from\s*(["'][^"']+["'])/gm, (m, sp, def, all, some, from) => { const x = []; if (def) x.push(`${def} = require(${from}).default`); if (all) x.push(`${all} = require(${from})`); if (some) x.push(`{${some.replace(/\s+as\s+/g, ': ')}} = require(${from})`); return `${sp}const ${x.join(', ')}`; }).replace(/^(\s*)import\s*(["'][^"']+["'])/gm, '$1require($2)').replace(/^(\s*)export\s+default\s+(?:(async\s+)?function\s*\*?\s*([\w$]+)|class\s+([\w$]+))/gm, (m, sp, a, f, c) => { after.push(`exports.default = ${f || c}`); return m.replace(/export\s+default\s+/, ''); }).replace(/^(\s*)export\s+default\s+/gm, '$1exports.default = ').replace(/^(\s*)export\s+(?=(async\s+)?function\s*\*?\s*([\w$]+)|class\s+([\w$]+))/gm, (m, sp, a, f, c) => { after.push(`exports.${f || c} = ${f || c}`); return sp; }).replace(/^(\s*)export\s+(const|let|var)\s+([\w$]+)/gm, (m, sp, k, n) => { after.push(`exports.${n} = ${n}`); return `${sp}${k} ${n}`; }).replace(/^(\s*)export\s*\{([^}]*)\}(?!\s*from)/gm, (m, sp, l) => { for (const p of l.split(',').map((x) => x.trim()).filter(Boolean)) { const [a, b] = p.split(/\s+as\s+/); after.push(`exports.${b || a} = ${a}`); } return sp; }); return `${out}\n;${after.join(';')}`;
+}
+const looked = [];
 const JOBS = {
-  modules: ({ mods, entry, stdin }) => new Promise((resolve) => {
-    preset = stdin || []; finished = () => resolve({ error: failure }); maps = Object.fromEntries(Object.entries(mods).filter(([, m]) => m.map).map(([k, m]) => [k, m.map]));
+  /** Runs test files with describe, test and expect. */
+  async spec({ files, entries }) {
+    const results = []; const G = ['describe', 'test', 'it', 'expect', 'beforeEach', 'afterEach', 'beforeAll', 'afterAll', 'jest']; const old = Object.fromEntries(G.map((k) => [k, self[k]])); const real = self.console;
+    const say = (v) => show(v, 1); const equal = (a, b, loose) => { if (Object.is(a, b)) return true; if (b && b.__any) return b.__any(a); if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false; if (!loose && a.constructor !== b.constructor) return false; if (a instanceof Date) return +a === +b; if (a instanceof RegExp) return String(a) === String(b); if (a instanceof Map || a instanceof Set) return a.size === b.size && equal([...a], [...b], loose); if (Array.isArray(a) !== Array.isArray(b)) return false; if (a instanceof Error) return a.message === b.message; const ka = Object.keys(a).filter((k) => !loose || a[k] !== undefined); const kb = Object.keys(b).filter((k) => !loose || b[k] !== undefined); return ka.length === kb.length && ka.every((k) => k in b && equal(a[k], b[k], loose)); };
+    const M = (got, no, extra = {}) => { const check = (ok, want, word) => { if (ok === no) { const e = new Error(`expected ${say(got)} ${no ? 'not ' : ''}${word}${want === undefined ? '' : ' ' + want}`); e.name = 'AssertionError'; throw e; } }; const size = (v) => (v && (v.length ?? v.size)); const m = {
+      toBe: (w) => check(Object.is(got, w), say(w), 'to be'), toEqual: (w) => check(equal(got, w, true), say(w), 'to equal'), toStrictEqual: (w) => check(equal(got, w), say(w), 'to equal'), toBeTruthy: () => check(!!got, undefined, 'to be true'), toBeFalsy: () => check(!got, undefined, 'to be false'), toBeNull: () => check(got === null, undefined, 'to be null'), toBeUndefined: () => check(got === undefined, undefined, 'to be undefined'), toBeDefined: () => check(got !== undefined, undefined, 'to be defined'), toBeNaN: () => check(Number.isNaN(got), undefined, 'to be NaN'),
+      toBeGreaterThan: (w) => check(got > w, say(w), 'to be greater than'), toBeGreaterThanOrEqual: (w) => check(got >= w, say(w), 'to be at least'), toBeLessThan: (w) => check(got < w, say(w), 'to be less than'), toBeLessThanOrEqual: (w) => check(got <= w, say(w), 'to be at most'), toBeCloseTo: (w, d = 2) => check(Math.abs(got - w) < 10 ** -d / 2, say(w), 'to be close to'), toContain: (w) => check(typeof got === 'string' ? got.includes(w) : [...got].includes(w), say(w), 'to contain'), toContainEqual: (w) => check([...got].some((x) => equal(x, w, true)), say(w), 'to contain'), toHaveLength: (w) => check(size(got) === w, say(w), `(length ${size(got)}) to have the length`), toMatch: (w) => check(w instanceof RegExp ? w.test(got) : String(got).includes(w), say(w), 'to match'), toMatchObject: (w) => check(Object.keys(w).every((k) => got && equal(got[k], w[k], true)), say(w), 'to match'), toHaveProperty: (p, w) => { let v = got; let ok = true; for (const k of Array.isArray(p) ? p : String(p).split('.')) { if (v === null || v === undefined || !(k in Object(v))) { ok = false; break; } v = v[k]; } check(ok && (w === undefined || equal(v, w, true)), say(p), 'to have the property'); }, toBeInstanceOf: (w) => check(got instanceof w, w.name, 'to be a'),
+      toThrow: (w) => { let e; let threw = false; if (extra.error !== undefined) { e = extra.error; threw = true; } else try { got(); } catch (x) { e = x; threw = true; } const ok = threw && (w === undefined || (typeof w === 'function' ? e instanceof w : w instanceof RegExp ? w.test(e.message) : String(e && e.message).includes(w.message || w))); if (ok === no) { const x = new Error(no ? `expected no error, but got ${say(e)}` : threw ? `expected the error ${say(w)}, but got ${say(e)}` : 'expected an error, but there was none'); x.name = 'AssertionError'; throw x; } }, toHaveBeenCalled: () => check(got.mock.calls.length > 0, undefined, 'to have been called'), toHaveBeenCalledTimes: (w) => check(got.mock.calls.length === w, say(w), `(${got.mock.calls.length} calls) to have been called this often:`), toHaveBeenCalledWith: (...w) => check(got.mock.calls.some((c) => equal(c, w, true)), say(w), 'to have been called with') }; m.toThrowError = m.toThrow; return m; };
+    const expect = (got) => ({ ...M(got, false), not: M(got, true), resolves: new Proxy({}, { get: (_, k) => async (...a) => M(await got, false)[k](...a) }), rejects: new Proxy({}, { get: (_, k) => async (...a) => { let e; let bad = false; try { await got; } catch (x) { e = x; bad = true; } if (!bad) throw new Error('expected the promise to fail'); return M(e, false, { error: e })[k](...a); } }) }); expect.anything = () => ({ __any: (v) => v !== null && v !== undefined }); expect.any = (C) => ({ __any: (v) => v instanceof C || (typeof v === C.name.toLowerCase()) }); expect.objectContaining = (w) => ({ __any: (v) => v && Object.keys(w).every((k) => equal(v[k], w[k], true)) }); expect.arrayContaining = (w) => ({ __any: (v) => Array.isArray(v) && w.every((x) => v.some((y) => equal(y, x, true))) }); expect.stringContaining = (w) => ({ __any: (v) => String(v).includes(w) });
+    const fn = (f = () => undefined) => { const g = (...a) => { g.mock.calls.push(a); return f(...a); }; g.mock = { calls: [] }; g.mockReturnValue = (v) => { f = () => v; return g; }; g.mockImplementation = (x) => { f = x; return g; }; return g; };
+    for (const file of entries) {
+      const root = { name: [], tests: [], kids: [], before: [], after: [], first: [], last: [] }; let cur = root; const add = (name, run, skip, only) => cur.tests.push({ name, run, skip, only }); const describe = (name, f, skip) => { const g = { name: [...cur.name, name], tests: [], kids: [], before: [], after: [], first: [], last: [], up: cur, skip: skip || cur.skip }; cur.kids.push(g); const keep = cur; cur = g; try { f(); } finally { cur = keep; } };
+      describe.skip = (n, f) => describe(n, f, true); describe.only = describe; const test = (n, f) => add(n, f); test.skip = (n, f) => add(n, f, true); test.only = (n, f) => add(n, f, false, true); test.todo = (n) => add(n, null, true); test.each = (rows) => (name, f) => rows.forEach((r, i) => { const a = Array.isArray(r) ? r : [r]; let k = 0; add(name.replace(/%[sdifjo#p]/g, (x) => (x === '%#' ? i : show(a[k++]))), () => f(...a)); }); Object.assign(self, { describe, test, it: test, expect, beforeEach: (f) => cur.before.push(f), afterEach: (f) => cur.after.push(f), beforeAll: (f) => cur.first.push(f), afterAll: (f) => cur.last.push(f), jest: { fn } }); const lines = []; const note = (...a) => { lines.push(format(a)); }; self.console = { ...real, log: note, info: note, debug: note, warn: note, error: note };
+      try { const m = { exports: {} }; const r = evaluate(plainImports(files[file]), file, ['module', 'exports', 'require'], [m, m.exports, loader(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, /\.json$/.test(k) ? v : plainImports(v)])))(file)]); if (r instanceof Promise) await r; } catch (e) { results.push({ file, group: [], name: 'The file could not be read', ok: false, ms: 0, error: problem(e) }); continue; }
+      const chain = (g, k) => (g ? [...(k === 'before' ? chain(g.up, k) : []), ...g[k], ...(k === 'after' ? chain(g.up, k) : [])] : []); const has = (g) => g.tests.some((x) => x.only) || g.kids.some(has); const only = has(root); const go = async (g) => { for (const f of g.first) await f(); for (const x of g.tests) { const r = { file, group: g.name, name: x.name, ok: false, ms: 0 }; results.push(r); if (x.skip || g.skip || (only && !x.only)) { r.skip = true; continue; } lines.length = 0; const t = performance.now(); try { for (const f of chain(g, 'before')) await f(); await (x.run.length ? new Promise((ok, no) => { x.run((e) => (e ? no(e) : ok())); }) : x.run()); r.ok = true; } catch (e) { r.error = e && e.name === 'AssertionError' ? { ...where(e), text: e.message } : problem(e); } try { for (const f of chain(g, 'after')) await f(); } catch (e) { r.ok = false; r.error = problem(e); } r.ms = Math.round(performance.now() - t); r.out = lines.join('\n').slice(0, 2000); } for (const k of g.kids) await go(k); for (const f of g.last) await f(); }; await go(root);
+    } self.console = real; Object.assign(self, old); return { results };
+  },
+  /** Opens a value for the object explorer. path: the way from the value to the part that is wanted. */
+  look({ expr, path, more = 0 }) {
+    let v; try { if (typeof expr === 'number') v = looked[expr]; else { v = (0, eval)(expr); looked.push(v); expr = looked.length - 1; } for (const k of path || []) v = k[0] === 'm' ? [...v][k[1]] : v[k[1]]; } catch (e) { return { error: `${e.name}: ${e.message}` }; }
+    const kind = (x) => (x === null ? 'null' : Array.isArray(x) ? 'array' : x instanceof Date ? 'date' : typeof x); const tiny = (x) => { const s = x && typeof x === 'object' && Array.isArray(x) ? `Array(${x.length})` : x instanceof Map || x instanceof Set ? `${x.constructor.name}(${x.size})` : x && typeof x === 'object' && !(x instanceof Date || x instanceof RegExp || x instanceof Error) ? (x.constructor && x.constructor.name) || 'Object' : show(x, 1); return s.length > 90 ? s.slice(0, 90) + '…' : s; }; const r = { ref: expr, kind: kind(v), text: tiny(v), kids: [] };
+    if (v && (typeof v === 'object' || typeof v === 'function')) { if (v instanceof Map) [...v].slice(more, more + 100).forEach(([k, x], i) => r.kids.push([tiny(k), kind(x), tiny(x), ['m', more + i, 1]])); else if (v instanceof Set) [...v].slice(more, more + 100).forEach((x, i) => r.kids.push([String(more + i), kind(x), tiny(x), ['m', more + i]])); else { const keys = Reflect.ownKeys(v).filter((k) => !(k === 'length' && Array.isArray(v))); r.count = keys.length; for (const k of keys.slice(more, more + 100)) { let x; try { x = v[k]; } catch (e) { x = e; } r.kids.push([String(k), kind(x), tiny(x), typeof k === 'symbol' ? null : ['k', k]]); } const p = Object.getPrototypeOf(v); if (p && p !== Object.prototype && p !== Array.prototype && p.constructor) r.proto = Object.getOwnPropertyNames(p).filter((k) => k !== 'constructor').slice(0, 40).join(', '); } } return r;
+  },
+  /** Keeps the variables of a program for the object explorer. */
+  keep({ code, entry, files, names, stdin }) { preset = stdin || []; const m = { exports: {} }; try { const got = evaluate(`${code}\nreturn {${names.map((n) => `get ${n}(){try{return ${n}}catch{return undefined}}`).join(',')}};`, entry, ['module', 'exports', 'require'], [m, m.exports, loader(files)(entry)]); if (got instanceof Promise) return got.then((g) => { self.__ctVars = g; return { ok: true }; }, (e) => ({ error: problem(e) })); self.__ctVars = got; return { ok: true }; } catch (e) { return { error: problem(e) }; } },
+  modules: ({ mods, entry, stdin, trace, types }) => new Promise((resolve) => {
+    preset = stdin || []; const done = record(trace, types); finished = () => resolve({ error: failure, ...done() }); maps = Object.fromEntries(Object.entries(mods).filter(([, m]) => m.map).map(([k, m]) => [k, m.map]));
     try { const { wait } = runModules(mods, entry, moduleOf); if (wait) { pending++; wait.catch(fail).finally(() => { if (pending) pending--; settle(); }); } } catch (e) { fail(e); }
     settle();
   }),
@@ -156,9 +193,9 @@ const JOBS = {
     }
     return { error: null, results };
   },
-  run: ({ files, entry, code, stdin }) => new Promise((resolve) => {
-    preset = stdin || [];
-    finished = () => resolve({ error: failure });
+  run: ({ files, entry, code, stdin, trace }) => new Promise((resolve) => {
+    preset = stdin || []; const done = record(trace);
+    finished = () => resolve({ error: failure, ...done() });
     const m = { exports: {} };
     try {
       const r = evaluate(code, entry, ['module', 'exports', 'require'], [m, m.exports, loader(files)(entry)]);

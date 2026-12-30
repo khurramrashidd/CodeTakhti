@@ -79,7 +79,7 @@ export async function deleteProject(p) {
   const i = projects.indexOf(p);
   if (i >= 0) projects.splice(i, 1);
   await saveProjects();
-  for (const dir of [dirOf(p.id), `history/${p.id}`, `preview/${p.id}`]) if (await fs.exists(dir)) await fs.remove(dir);
+  for (const dir of [dirOf(p.id), `history/${p.id}`, `preview/${p.id}`, `chrome/${p.id}`]) if (await fs.exists(dir)) await fs.remove(dir);
 }
 export function touchProject(p) {
   p.updated = Date.now();

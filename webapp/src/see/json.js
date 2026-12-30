@@ -1,0 +1,21 @@
+// Finds the form of JSON data and writes it as TypeScript interfaces or Go structs.
+const kind = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'float') : typeof v);
+/** { kinds: Set, fields: Map(name -> shape), item: shape, need: how often each field was there, seen } */
+function shape(v, s = { kinds: new Set(), fields: new Map(), item: null, seen: 0 }) {
+  const k = kind(v); s.kinds.add(k); s.seen++; if (k === 'object') { s.objects = (s.objects || 0) + 1; for (const [n, x] of Object.entries(v)) { const f = s.fields.get(n) || { shape: undefined, times: 0 }; f.shape = shape(x, f.shape); f.times++; s.fields.set(n, f); } } if (k === 'array') for (const x of v) s.item = shape(x, s.item || undefined); return s;
+}
+const title = (x) => x.replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : '')).join('') || 'Item'; const one = (x) => (/ies$/i.test(x) ? x.slice(0, -3) + 'y' : /(ses|xes|ches|shes)$/i.test(x) ? x.slice(0, -2) : /[^s]s$/i.test(x) ? x.slice(0, -1) : x + (/item$/i.test(x) ? '' : 'Item'));
+function named(root) { const made = []; const names = new Set(); const add = (s, want) => { const key = JSON.stringify([...s.fields].map(([n, f]) => [n, [...f.shape.kinds]])); const same = made.find((m) => m.key === key); if (same) return same.name; let name = want; let i = 2; while (names.has(name)) name = want + i++; names.add(name); const m = { name, s, key }; made.push(m); return name; }; return { made, add, root }; }
+export function toTypes(text, name = 'Data') {
+  const { made, add } = named(); const type = (s, want) => { const out = []; for (const k of s.kinds) { if (k === 'object') out.push(add(s, want)); else if (k === 'array') { const x = s.item ? type(s.item, title(one(want))) : 'unknown'; out.push(/[| ]/.test(x) ? `(${x})[]` : `${x}[]`); } else out.push({ int: 'number', float: 'number' }[k] || k); } return [...new Set(out)].sort((a, b) => (a === 'null') - (b === 'null')).join(' | ') || 'unknown'; };
+  const root = type(shape(JSON.parse(text)), title(name)); let out = ''; for (let i = 0; i < made.length; i++) { const { name: n, s } = made[i]; out += `${out ? '\n' : ''}export interface ${n} {\n${[...s.fields].map(([k, f]) => `  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}${f.times < s.objects ? '?' : ''}: ${type(f.shape, title(k))};`).join('\n')}\n}\n`; }
+  return made.length && made[0].name === root ? out : `${out}${out ? '\n' : ''}export type ${title(name) === root ? 'Root' : title(name) + 'List'} = ${root};\n`;
+}
+const UPPER = new Set(['Id', 'Url', 'Api', 'Http', 'Json', 'Html', 'Ip', 'Uuid', 'Sql']);
+export function toStruct(text, name = 'Data') {
+  const { made, add } = named(); const goName = (x) => { const n = x.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').map((w) => { const c = w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; return UPPER.has(c) ? c.toUpperCase() : c; }).join(''); return /^[A-Z]/.test(n) ? n : 'X' + n; }; const time = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/;
+  const type = (s, want) => { const k = [...s.kinds].filter((x) => x !== 'null'); const maybe = s.kinds.has('null'); if (!k.length) return 'any'; if (k.length === 2 && k.includes('int') && k.includes('float')) return maybe ? '*float64' : 'float64'; if (k.length > 1) return 'any'; if (k[0] === 'object') return (maybe ? '*' : '') + add(s, want); if (k[0] === 'array') return '[]' + (s.item ? type(s.item, goName(one(want))) : 'any'); return (maybe ? '*' : '') + { int: 'int', float: 'float64', string: 'string', boolean: 'bool' }[k[0]]; }; void time;
+  const root = type(shape(JSON.parse(text)), goName(name)); let out = '';
+  for (let i = 0; i < made.length; i++) { const { name: n, s } = made[i]; const used = new Set(); const rows = [...s.fields].map(([k, f]) => { let g = goName(k); let j = 2; while (used.has(g)) g = goName(k) + j++; used.add(g); return [g, type(f.shape, goName(k)), `\`json:"${k}${f.times < s.objects ? ',omitempty' : ''}"\``]; }); const a = Math.max(0, ...rows.map((r) => r[0].length)); const b = Math.max(0, ...rows.map((r) => r[1].length)); out += `${out ? '\n' : ''}type ${n} struct {\n${rows.map((r) => `\t${r[0].padEnd(a)} ${r[1].padEnd(b)} ${r[2]}`).join('\n')}\n}\n`; }
+  return { code: out, root };
+}

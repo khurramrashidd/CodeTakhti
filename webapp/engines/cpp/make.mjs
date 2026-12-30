@@ -9,7 +9,7 @@ for (const [name, data] of Object.entries(resources())) if (name.startsWith('inc
 const add = (dir, to) => { for (const n of readdirSync(dir)) { const p = path.join(dir, n); if (statSync(p).isDirectory()) add(p, `${to}/${n}`); else keep[`${to}/${n}`] = readFileSync(p); } };
 add(mine + 'include', 'usr/include/c++/v1');
 const nest = (flat) => { const r = {}; for (const [k, v] of Object.entries(flat)) { let d = r; const p = k.split('/'); const l = p.pop(); for (const x of p) d = d[x] = d[x] || {}; d[l] = new Uint8Array(v); } return r; };
-const extra = nest(Object.fromEntries(Object.entries(keep).filter(([k]) => /ct_all\.h$|__assertion_handler$/.test(k)).map(([k, v]) => ['ctinc/' + k.split('v1/')[1], v]))); extra.ctinc['ct_extra.h'] = new Uint8Array(readFileSync('engines/c/include/ct_extra.h'));
+const extra = nest(Object.fromEntries(Object.entries(keep).filter(([k]) => /ct_(all|quiet)\.h$|__assertion_handler$/.test(k)).map(([k, v]) => ['ctinc/' + k.split('v1/')[1], v]))); extra.ctinc['ct_extra.h'] = new Uint8Array(readFileSync('engines/c/include/ct_extra.h'));
 // The helper object, and the common headers read in advance.
 const helper = await llvm([...CPP_FLAGS.filter((x) => !x.startsWith('-fsanitize')), '-emit-obj', '-o', 'ctpp.o', 'ctpp.cpp'], { 'ctpp.cpp': readFileSync(mine + 'ctpp.cpp', 'utf8') });
 const flags = [...CPP_FLAGS]; flags[flags.lastIndexOf('c++')] = 'c++-header';

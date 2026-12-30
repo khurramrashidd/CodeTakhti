@@ -66,6 +66,8 @@ class Engine {
     this.end();
     if (j) { leave(j); j.resolve({ stopped: why }); }
   }
+  /** A message for the program that is running, such as a click in its window. */
+  tell(m) { if (this.job && this.w) this.w.postMessage(m); }
   /** After Stop only the program has to go. */
   end() { this.kill(); }
   kill() { if (this.w) this.w.terminate(); this.w = null; this.warm = false; }
@@ -95,9 +97,9 @@ class TypedEngine extends Engine {
     return new Promise((resolve, reject) => {
       const j = (this.job = { id: 0, sid: '', on, resolve, reject, compiling: true }); const tests = data.job === 'tests';
       const files = Object.fromEntries((data.files || []).filter((f) => f.text !== undefined && /\.([cm]?[jt]sx?|json)$/i.test(f.path)).map((f) => [f.path, f.text])); if (data.entry) files[data.entry] = data.code;
-      this.mind.ask(tests ? 'tests' : 'compile', { files, entry: data.entry, code: data.code, tests: data.tests }).then((made) => {
-        if (this.job !== j) return; this.job = null; if (made.error) { this.rest(); resolve(made); return; }
-        super.run(tests ? { job: 'moduleTests', ...made, tests: data.tests } : { job: 'modules', ...made, stdin: data.stdin }, on, limit).then(resolve, reject);
+      this.mind.ask(tests ? 'tests' : 'compile', { files, entry: data.entry, code: data.code, tests: data.tests, trace: !!data.trace }).then(async (made) => {
+        if (this.job !== j) return; if (data.trace && made.mods) { const { instrument } = await import('./see/jstrace.js'); const { original } = await import('./lib/srcmap.js'); for (const [f, m] of Object.entries(made.mods)) if (m.code) m.code = instrument(m.code, { file: f, system: true, line: (l, c) => original(m.map, l, c).line, hide: (n) => /^(exports|context)_\d+$|^__moduleName$|_\d+$/.test(n) }).code; if (this.job !== j) return; } this.job = null; if (made.error) { this.rest(); resolve(made); return; }
+        super.run(tests ? { job: 'moduleTests', ...made, tests: data.tests } : { job: 'modules', ...made, stdin: data.stdin, trace: data.trace }, on, limit).then(resolve, reject);
       }, (e) => { if (this.job === j) { this.job = null; reject(e); } });
     });
   }

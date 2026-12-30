@@ -30,6 +30,8 @@ export class Console {
     this.past.push(v); this.at = this.past.length;
     this.write(`>>> ${v}\n`, 'in'); this.cb.onRepl(v);
   }
+  /** The line for typing can stand below a picture for a while. This brings it back. */
+  home() { this.el.append(this.form); }
   ask() { this.asking = true; this.form.hidden = false; this.mode(); this.input.focus({ preventScroll: true }); this.end(); }
   stopAsking() { this.asking = false; this.form.hidden = !this.cb.onRepl; this.mode(); }
   end() { this.log.scrollTop = this.log.scrollHeight; }

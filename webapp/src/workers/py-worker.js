@@ -6,13 +6,14 @@ const send = (m, transfer) => self.postMessage(m, transfer || []);
 
 const decoder = { out: new TextDecoder(), err: new TextDecoder() };
 let buffer = []; let bufKind = 'out'; let lastFlush = 0; let total = 0;
-const LIMIT = 400000;
+const LIMIT = 400000; let shown = ''; let keepText = false; // the text so far, for the step view
 function flush() {
   if (buffer.length) { send({ type: bufKind, text: buffer.join('') }); buffer = []; }
   lastFlush = performance.now();
 }
 function write(kind, bytes) {
   const text = decoder[kind].decode(bytes, { stream: true });
+  if (keepText && shown.length < 60000) shown += text;
   if (kind !== bufKind) { flush(); bufKind = kind; }
   if (total < LIMIT) {
     buffer.push(text); total += text.length;
@@ -43,7 +44,7 @@ const boot = (async () => {
   py.setStdout({ write: (b) => write('out', b), isatty: true });
   py.setStderr({ write: (b) => write('err', b), isatty: true });
   py.setStdin({ stdin: readLine, isatty: false }); // not a terminal: input() then prints its question normally
-  py.registerJsModule('_takhti', { image: (b64) => { flush(); send({ type: 'image', b64 }); } });
+  py.registerJsModule('_takhti', { printed: () => shown.length, image: (b64) => { flush(); send({ type: 'image', b64 }); } });
   py.runPython(PRELUDE);
   send({ type: 'ready' });
 })();
@@ -98,15 +99,29 @@ const JOBS = {
     preset = stdin || [];
     mount(files);
     await prepare([code, ...files.filter((f) => f.path.endsWith('.py') && f.path !== entry).map((f) => f.text || '')]);
+    shown = ''; keepText = !!trace;
     const r = py.globals.get('_ct_run')(entry, code, !!trace);
     const res = JSON.parse(r);
-    flush();
-    return { ...res, files: changes() };
+    flush(); keepText = false;
+    return { ...res, text: trace ? shown : undefined, files: changes() };
   },
   async repl({ code }) {
     await prepare([code]);
     const r = JSON.parse(py.globals.get('_ct_repl')(code)); flush();
     return r;
+  },
+  /** Runs the program and measures every line. */
+  async speed({ files, entry, code, stdin }) {
+    preset = stdin || []; mount(files); await prepare([code, ...files.filter((f) => f.path.endsWith('.py') && f.path !== entry).map((f) => f.text || '')]);
+    const r = JSON.parse(py.globals.get('_ct_speed')(entry, code)); flush(); return r;
+  },
+  /** The tables that the last program left behind. */
+  async frames() { return JSON.parse(py.globals.get('_ct_frames')()); },
+  async frame({ name }) { return JSON.parse(py.globals.get('_ct_frame')(name)); },
+  /** One cell of a notebook. The cells share their variables. */
+  async cell({ files, code, reset }) {
+    if (reset) { mount(files || []); py.runPython("import types as _t\n_ct_forget()\n_m = _t.ModuleType('__main__')\nsys.modules['__main__'] = _m\n_ct_ns = _m.__dict__\nsys.path[:] = [p for p in sys.path if not p.startswith(_WORK)]\nsys.path.insert(0, _WORK)"); } await prepare([code]);
+    const r = JSON.parse(py.globals.get('_ct_repl')(code)); flush(); const now = changes(); for (const f of now) py.FS.utime(`${WORK}/${f.path}`, 0, 0); return { ...r, files: now };
   },
   async tests({ code, tests }) {
     sid = '';
@@ -195,13 +210,66 @@ def _ct_short(v):
         r = repr(v)
     except Exception:
         r = '<' + type(v).__name__ + '>'
+    if ' object at 0x' in r:  # the address says nothing to a student
+        import re
+        r = re.sub(r'<(?:[\\w.<>]+\\.)?(\\w+) object at 0x[0-9a-fA-F]+>', r'\\1 object', r)
     return r if len(r) <= 160 else r[:157] + '...'
 
 class _CtLimit(BaseException):
     pass
 
-def _ct_tracer(steps, limit=2000):
+def _ct_tracer(steps, nodes, limit=2000):
+    import _takhti, collections
     skip = (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)
+    plain = (int, float, bool, complex, str, bytes, type(None), range)
+    index = {}
+    def node(v, heap):  # one object for the memory picture, see picture.js
+        t = type(v).__name__
+        if isinstance(v, dict):
+            return {'k': 'map', 't': t, 'n': len(v), 'it': [[val(k, heap) if isinstance(k, plain) else _ct_short(k), val(x, heap)] for k, x in list(v.items())[:24]]}
+        if isinstance(v, (list, tuple, collections.deque)):
+            return {'k': 'seq', 't': t, 'n': len(v), 'it': [val(x, heap) for x in list(v)[:30]]}
+        if isinstance(v, (set, frozenset)):
+            return {'k': 'set', 't': t, 'n': len(v), 'it': [val(x, heap) for x in list(v)[:30]]}
+        d = getattr(v, '__dict__', None)
+        if isinstance(d, dict) and (d or not hasattr(v, '__len__')) and type(v).__module__ == '__main__' or isinstance(d, dict) and str(getattr(sys.modules.get(type(v).__module__), '__file__', '')).startswith(_WORK):
+            return {'k': 'obj', 't': t, 'it': [[k, val(x, heap)] for k, x in list(d.items())[:24]]}
+        slots = getattr(type(v), '__slots__', None)
+        if slots and type(v).__module__ == '__main__':
+            return {'k': 'obj', 't': t, 'it': [[k, val(getattr(v, k), heap)] for k in ([slots] if isinstance(slots, str) else slots) if hasattr(v, k)]}
+        return {'k': 'obj', 't': t, 'it': [['', _ct_short(v)[:40]]]}
+    def val(v, heap):
+        if isinstance(v, plain):
+            r = _ct_short(v)
+            return r if len(r) < 48 else r[:46] + '...'
+        if isinstance(v, skip):
+            return getattr(v, '__name__', 'function') + ('()' if callable(v) else '')
+        i = 'o' + str(id(v))
+        if i not in heap:
+            if len(heap) >= 80:
+                return '...'
+            heap[i] = 0
+            try:
+                text = json.dumps(node(v, heap))
+            except Exception:
+                text = json.dumps({'k': 'obj', 't': type(v).__name__, 'it': []})
+            if text not in index:
+                index[text] = len(nodes)
+                nodes.append(json.loads(text))
+            heap[i] = index[text]
+        return [i]
+    def picture(frame):
+        heap, frames = {}, []
+        f = frame
+        while f and f.f_code.co_filename.startswith(_WORK) and len(frames) < 9:
+            rows = []
+            for k, v in list(f.f_locals.items()):
+                if k.startswith('__') or isinstance(v, skip) or len(rows) >= 24:
+                    continue
+                rows.append([k, type(v).__name__, val(v, heap)])
+            frames.append([f.f_code.co_name if f.f_code.co_name != '<module>' else 'main', rows])
+            f = f.f_back
+        return frames[::-1], heap
     def grab(frame):
         out = []
         for k, v in list(frame.f_locals.items()):
@@ -218,13 +286,15 @@ def _ct_tracer(steps, limit=2000):
             while f and f.f_code.co_filename.startswith(_WORK):
                 stack.append(f.f_code.co_name if f.f_code.co_name != '<module>' else 'main')
                 f = f.f_back
-            steps.append({'line': frame.f_lineno, 'file': frame.f_code.co_filename[len(_WORK) + 1:], 'ev': event, 'vars': grab(frame),
+            sys.stdout.flush()
+            frames, heap = picture(frame)
+            steps.append({'frames': frames, 'heap': heap, 'o': _takhti.printed(), 'line': frame.f_lineno, 'file': frame.f_code.co_filename[len(_WORK) + 1:], 'ev': event, 'vars': grab(frame),
                           'stack': stack[::-1][-12:], 'ret': _ct_short(arg) if event == 'return' and frame.f_code.co_name != '<module>' else None})
             if len(steps) >= limit:
                 raise _CtLimit()
         return local
     def start(frame, event, arg):
-        if not frame.f_code.co_filename.startswith(_WORK) or frame.f_code.co_name.startswith('<') and frame.f_code.co_name != '<module>':
+        if not frame.f_code.co_filename.startswith(_WORK) or frame.f_code.co_name != '<module>' and (frame.f_code.co_name.startswith('<') or not frame.f_code.co_flags & 1):
             return None
         return local
     return start
@@ -242,11 +312,11 @@ def _ct_run(entry, code, trace):
     main.__file__ = path
     sys.modules['__main__'] = main
     ns = _ct_ns = main.__dict__
-    steps, err, code_out = [], None, 0
+    steps, nodes, err, code_out = [], [], None, 0
     try:
         c = compile(code, path, 'exec')
         if trace:
-            sys.settrace(_ct_tracer(steps))
+            sys.settrace(_ct_tracer(steps, nodes))
         try:
             exec(c, ns)
         finally:
@@ -265,7 +335,92 @@ def _ct_run(entry, code, trace):
         except Exception:
             pass
     sys.stdout.flush(); sys.stderr.flush()
-    return json.dumps({'error': err, 'exit': code_out, 'steps': steps if trace else None})
+    return json.dumps({'error': err, 'exit': code_out, 'steps': steps if trace else None, 'nodes': nodes if trace else None})
+
+def _ct_speed(entry, code):
+    global _ct_ns
+    import time
+    _ct_forget()
+    path = _WORK + '/' + entry
+    for p in [p for p in sys.path if p.startswith(_WORK)]:
+        sys.path.remove(p)
+    sys.path.insert(0, path.rsplit('/', 1)[0])
+    main = types.ModuleType('__main__')
+    main.__file__ = path
+    sys.modules['__main__'] = main
+    _ct_ns = main.__dict__
+    now, spent, last = time.perf_counter, {}, [None, 0.0]
+    def note(key):
+        t = now()
+        if last[0] is not None:
+            e = spent.setdefault(last[0], [0, 0.0])
+            e[1] += t - last[1]
+        if key is not None:
+            spent.setdefault(key, [0, 0.0])[0] += 1
+        last[0], last[1] = key, now()
+    def local(frame, event, arg):
+        if event == 'line':
+            note((frame.f_code.co_filename, frame.f_lineno))
+        elif event == 'return':
+            back = frame.f_back
+            note(None)
+            if back and back.f_code.co_filename.startswith(_WORK):
+                last[0], last[1] = (back.f_code.co_filename, back.f_lineno), now()
+        return local
+    def start(frame, event, arg):
+        return local if frame.f_code.co_filename.startswith(_WORK) else None
+    err, began = None, now()
+    try:
+        c = compile(code, path, 'exec')
+        began = now()
+        sys.settrace(start)
+        try:
+            exec(c, main.__dict__)
+        finally:
+            sys.settrace(None)
+            note(None)
+    except SystemExit:
+        pass
+    except BaseException as e:
+        err = _ct_error(e, entry)
+    total = now() - began
+    sys.stdout.flush(); sys.stderr.flush()
+    return json.dumps({'error': err, 'total': total, 'lines': [[f[len(_WORK) + 1:], l, n, s] for (f, l), (n, s) in spent.items()]})
+
+def _ct_frames():
+    out = []
+    pd, np = sys.modules.get('pandas'), sys.modules.get('numpy')
+    for k, v in list(_ct_ns.items()):
+        if k.startswith('_'):
+            continue
+        if pd and isinstance(v, (pd.DataFrame, pd.Series)):
+            out.append([k, type(v).__name__, ' x '.join(map(str, v.shape))])
+        elif np and isinstance(v, np.ndarray) and 0 < v.ndim < 3:
+            out.append([k, 'array', ' x '.join(map(str, v.shape))])
+        elif isinstance(v, (list, tuple)) and v and all(isinstance(x, (dict, list, tuple)) for x in v[:20]):
+            out.append([k, type(v).__name__, str(len(v))])
+    return json.dumps(out)
+
+def _ct_frame(name, limit=5000):
+    v = _ct_ns.get(name)
+    pd, np = sys.modules.get('pandas'), sys.modules.get('numpy')
+    cell = lambda x: x if isinstance(x, (int, float, str, bool)) and x == x else None if x is None or x != x else str(x)
+    if pd and isinstance(v, pd.Series):
+        v = v.to_frame()
+    if pd and isinstance(v, pd.DataFrame):
+        d = v.head(limit)
+        cols = [str(v.index.name or 'index')] + [str(c) for c in d.columns]
+        rows = [[cell(getattr(x, 'item', lambda: x)() if hasattr(x, 'item') else x) for x in (i,) + tuple(r)] for i, r in zip(d.index, d.itertuples(index=False, name=None))]
+        return json.dumps({'cols': cols, 'rows': rows, 'count': len(v)}, default=str)
+    if np is not None and isinstance(v, np.ndarray):
+        v = v.tolist()
+    rows = list(v or [])[:limit]
+    if rows and isinstance(rows[0], dict):
+        cols = list(dict.fromkeys(k for r in rows for k in r))
+        return json.dumps({'cols': [str(c) for c in cols], 'rows': [[cell(r.get(c)) for c in cols] for r in rows], 'count': len(v)}, default=str)
+    rows = [list(r) if isinstance(r, (list, tuple)) else [r] for r in rows]
+    n = max([len(r) for r in rows] or [0])
+    return json.dumps({'cols': [str(i) for i in range(n)], 'rows': [[cell(x) for x in r] + [None] * (n - len(r)) for r in rows], 'count': len(v)}, default=str)
 
 def _ct_repl(code):
     err = None
@@ -280,7 +435,12 @@ def _ct_repl(code):
         _ct_flush_plots()
     except BaseException as e:
         text = ''.join(traceback.format_exception_only(type(e), e)).strip()
-        err = {'type': type(e).__name__, 'msg': str(e), 'line': None, 'file': None, 'text': text}
+        t, line = e.__traceback__, getattr(e, 'lineno', None) if isinstance(e, SyntaxError) else None
+        while t:
+            if t.tb_frame.f_code.co_filename == '<console>':
+                line = t.tb_lineno
+            t = t.tb_next
+        err = {'type': type(e).__name__, 'msg': str(e), 'line': line, 'file': None, 'text': (f'Line {line}: ' if line and '\\n' in code.strip() else '') + text}
     sys.stdout.flush(); sys.stderr.flush()
     return json.dumps({'error': err})
 

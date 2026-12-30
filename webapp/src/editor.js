@@ -1,5 +1,5 @@
-import { EditorState, Compartment, StateEffect, StateField, Prec } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, highlightSpecialChars, rectangularSelection, Decoration } from '@codemirror/view';
+import { EditorState, Compartment, StateEffect, StateField, Prec, RangeSet } from '@codemirror/state';
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, dropCursor, highlightSpecialChars, rectangularSelection, Decoration, GutterMarker, lineNumberMarkers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo, indentMore, indentLess, toggleComment } from '@codemirror/commands';
 import { indentUnit, bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippetCompletion, acceptCompletion, startCompletion, completeFromList } from '@codemirror/autocomplete';
@@ -49,10 +49,13 @@ const theme = EditorView.theme({
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--blue) !important', color: '#fff !important' },
   '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)', borderColor: 'var(--line) !important' },
   '.cm-searchMatch': { backgroundColor: 'rgba(217,161,43,.35)' }, '.cm-searchMatch-selected': { backgroundColor: 'rgba(217,161,43,.7)' },
-  '.cm-foldGutter .cm-gutterElement': { padding: '0 4px', cursor: 'pointer' }, '.ct-err-line': { backgroundColor: 'var(--err-bg)' }, '.ct-step-line': { backgroundColor: 'var(--step-bg)' },
+  '.cm-foldGutter .cm-gutterElement': { padding: '0 4px', cursor: 'pointer' }, '.ct-err-line': { backgroundColor: 'var(--err-bg)' }, '.ct-step-line': { backgroundColor: 'var(--step-bg)' }, '.ct-ran': { boxShadow: 'inset 4px 0 0 var(--ok)', backgroundColor: 'color-mix(in srgb, var(--ok) 12%, transparent)' }, '.ct-not': { boxShadow: 'inset 4px 0 0 var(--err)', backgroundColor: 'color-mix(in srgb, var(--err) 12%, transparent)' },
 });
 
-const setMark = StateEffect.define();
+const setMark = StateEffect.define(); const setPaint = StateEffect.define();
+const painted = StateField.define({ create: () => Decoration.none, update(v, tr) { if (tr.docChanged) v = v.map(tr.changes); for (const e of tr.effects) if (e.is(setPaint)) v = Decoration.set(e.value.filter(([l]) => l >= 1 && l <= tr.state.doc.lines).sort((a, b) => a[0] - b[0]).map(([l, cls]) => Decoration.line({ class: cls }).range(tr.state.doc.line(l).from))); return v; }, provide: (f) => EditorView.decorations.from(f) });
+/** Colours lines: [[line, class], ...]. An empty list takes the colours away. */
+export const paint = (view, list) => view.dispatch({ effects: setPaint.of(list) });
 const marks = StateField.define({
   create: () => Decoration.none,
   update(v, tr) {
@@ -63,6 +66,18 @@ const marks = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+// ---- marked lines, where the step view stops ----
+const stopMark = new (class extends GutterMarker { constructor() { super(); this.elementClass = 'ct-stop'; } })();
+const setStop = StateEffect.define();
+const stops = StateField.define({
+  create: () => RangeSet.empty,
+  update(v, tr) { if (tr.docChanged) v = v.map(tr.changes); for (const e of tr.effects) if (e.is(setStop)) { let on = false; v.between(e.value, e.value, () => { on = true; }); v = on ? v.update({ filter: (from) => from !== e.value }) : v.update({ add: [stopMark.range(e.value)], sort: true }); } return v; },
+  provide: (f) => lineNumberMarkers.from(f),
+});
+const numbers = (path) => (LANGS[langOf(path)] ? [stops, lineNumbers({ domEventHandlers: { click(view, line) { view.dispatch({ effects: setStop.of(line.from) }); return true; } } })] : lineNumbers());
+/** The numbers of the marked lines. */
+export function stopsOf(state) { const f = state.field(stops, false); const out = new Set(); if (f) f.between(0, state.doc.length, (from) => { out.add(state.doc.lineAt(from).number); }); return out; }
+
 const list = (kind) => completeFromList(SNIPPETS[kind].map(([label, body, detail]) => snippetCompletion(body, { label, detail, type: 'keyword', boost: 2 })));
 const sources = (lang) => [pythonLanguage.data.of({ autocomplete: list('py') }), lang === 'ts' ? [] : javascriptLanguage.data.of({ autocomplete: list('js') }), htmlLanguage.data.of({ autocomplete: list('html') }), cssLanguage.data.of({ autocomplete: list('css') })];
 const cLike = (kind) => [cpp(), cppLanguage.data.of({ autocomplete: list(kind) })];
@@ -72,6 +87,8 @@ export function langOf(path) {
   if (e === 'html' || e === 'htm' || e === 'xml' || e === 'svg' || e === 'tmpl' || e === 'gohtml') return 'html';
   return { css: 'css', json: 'json', md: 'md', sql: 'sql' }[e] || 'txt';
 }
+/** The parsers behind the colours. They also feed the flowcharts, diagrams and version checks. */
+export const parserOf = (lang) => ({ py: pythonLanguage, js: javascriptLanguage, ts: typescriptLanguage, tsx: tsxLanguage, c: cppLanguage, cpp: cppLanguage, java: javaLanguage, go: goLanguage, php: phpLanguage, css: cssLanguage, html: htmlLanguage }[lang].parser);
 export const LANG_NAME = { ...Object.fromEntries(Object.entries(LANGS).map(([k, l]) => [k, l.name])), html: 'HTML', css: 'CSS', json: 'JSON', md: 'Markdown', sql: 'SQL', txt: 'Text' };
 /** TypeScript and JavaScript share their language data, so this also reaches both. cx: see typed.js */
 function typed(path, cx) {
@@ -90,10 +107,10 @@ export function makeState(text, path, { onEdit, onMove, readOnly, keys = [], lab
     doc: text,
     extensions: [
       Prec.highest(keymap.of(keys)),
-      lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter({ openText: '▾', closedText: '▸' }), drawSelection(), dropCursor(),
+      numbers(path), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter({ openText: '▾', closedText: '▸' }), drawSelection(), dropCursor(),
       EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), rectangularSelection(), highlightActiveLine(), highlightSelectionMatches(),
       words.of(suggestion()), wrapC.of(settings.wrap ? EditorView.lineWrapping : []), tabs.of([indentUnit.of(unit(lang)), EditorState.tabSize.of(settings.tabSize)]), only.of(EditorState.readOnly.of(!!readOnly)), diff.of([]),
-      search({ top: true }), MODES[lang](path, cx), sources(lang), colors, theme, marks,
+      search({ top: true }), MODES[lang](path, cx), sources(lang), colors, theme, marks, painted,
       keymap.of([{ key: 'Tab', run: acceptCompletion }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
       EditorView.contentAttributes.of({ 'aria-label': label || path, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-gramm': 'false' }),
       EditorView.updateListener.of((u) => { if (u.docChanged && onEdit) onEdit(u); else if (u.selectionSet && onMove) onMove(); }),
